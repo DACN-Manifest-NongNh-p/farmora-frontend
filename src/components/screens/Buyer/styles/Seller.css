@@ -1,0 +1,93 @@
+/* A seller: disc with initials, name, and rating / region under it. Colours come from the screen
+   it sits on (--sl-ink, --sl-muted), so it reads on the light pages and on the dark market board. */
+.sl {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.sl-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: hsl(var(--sl-h, 140) 38% 34%);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sl-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.sl-name {
+  padding: 0;
+  border: 0;
+  color: var(--sl-ink, inherit);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sl-name:hover,
+.sl-name:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sl-meta {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--sl-muted, #687269);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.sl-verified {
+  flex: none;
+  color: #22a559;
+}
+
+.sl-rating {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--sl-ink, inherit);
+  font-weight: 600;
+}
+
+.sl-rating svg {
+  color: #e0a21b;
+  fill: #e0a21b;
+}
+
+.sl-rating small {
+  color: var(--sl-muted, #687269);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.sl-region {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-region::before {
+  margin-right: 6px;
+  content: "·";
+}

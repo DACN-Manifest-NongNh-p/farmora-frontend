@@ -1,0 +1,268 @@
+/* Auction page details: one card with tabs for the lot, prices, timeline, seller and bid history. */
+.ad-tab {
+  padding: 18px 20px 20px;
+}
+
+/* The seller card and the history are cards of their own elsewhere; inside a tab they sit flat. */
+.ad-tab .ph-card {
+  position: static;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ad-sub {
+  color: var(--ph-muted);
+  font-size: 13px;
+}
+
+.ad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ad-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+  margin: 0;
+}
+
+.ad-fact {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+}
+
+.ad-fact dt {
+  color: var(--ph-muted);
+}
+
+.ad-fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ad-fact small {
+  color: var(--ph-muted);
+}
+
+.ad-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #1f7a3d;
+  font-weight: 600;
+}
+
+.ad-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ad-chips span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--ph-green-dark);
+  background: var(--ph-green-soft);
+  font-size: 12px;
+}
+
+.ad-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ph-line);
+  color: var(--ph-muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* ---------- Price check ---------- */
+.ad-trend {
+  flex: none;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ad-trend.is-up {
+  stroke: #22a559;
+}
+
+.ad-trend.is-down {
+  stroke: #d64545;
+}
+
+.ad-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ad-bars li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.ad-bar-label {
+  display: flex;
+  flex-direction: column;
+}
+
+.ad-bar-label small,
+.ad-bar-value small {
+  color: var(--ph-muted);
+  font-size: 11px;
+}
+
+.ad-bar {
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--ph-subtle);
+}
+
+.ad-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+}
+
+.ad-bar i.is-market {
+  background: #b8c0b6;
+}
+
+.ad-bar i.is-start {
+  background: #7fa8d6;
+}
+
+.ad-bar i.is-bid {
+  background: var(--ph-green);
+}
+
+.ad-bar i.is-won {
+  background: #e0a21b;
+}
+
+.ad-bar-value {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+}
+
+/* ---------- Timeline ---------- */
+.ad-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0 0 0 20px;
+  list-style: none;
+}
+
+.ad-timeline::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 5px;
+  width: 2px;
+  background: var(--ph-line);
+  content: "";
+}
+
+.ad-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+}
+
+.ad-timeline li::before {
+  position: absolute;
+  top: 4px;
+  left: -20px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--ph-card, #fff);
+  border-radius: 50%;
+  background: var(--ph-green);
+  content: "";
+}
+
+.ad-timeline li.is-good::before {
+  background: #e0a21b;
+}
+
+.ad-timeline li.is-bad::before {
+  background: #b3b9b1;
+}
+
+.ad-timeline li.is-future::before {
+  border-color: var(--ph-line-strong);
+  background: var(--ph-card, #fff);
+}
+
+.ad-timeline time {
+  color: var(--ph-muted);
+}
+
+.ad-timeline li > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ad-timeline small {
+  color: var(--ph-muted);
+}
+
+.ad-timeline a {
+  color: inherit;
+}
+
+@media (max-width: 760px) {
+  .ad-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ad-bars li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ad-bar {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .ad-timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* Four figures in the hero card instead of three. */
+.bf-auction-detail .of-stats {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.ad-result {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 10px 0 12px;
+}

@@ -1,0 +1,165 @@
+/* "My bids": totals strip on top, then one card per bid. Shares the card frame with AuctionList.css. */
+.bc-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 16px 16px 0;
+  list-style: none;
+}
+
+.bc-summary li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--ph-line);
+  border-radius: 12px;
+  background: var(--ph-subtle);
+}
+
+.bc-summary li.is-alert {
+  border-color: #e7c36b;
+  background: #fffaf0;
+}
+
+.bc-summary small {
+  color: var(--ph-muted);
+  font-size: 12px;
+}
+
+.bc-summary strong {
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.bc-summary span {
+  color: var(--ph-muted);
+  font-size: 12px;
+}
+
+.bc-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.bc-status .bf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bc-big {
+  margin: 0 0 2px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bc-big small {
+  color: var(--ph-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bc-sub {
+  margin: 0 0 10px;
+  color: var(--ph-muted);
+  font-size: 13px;
+}
+
+.bc-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--ph-muted);
+  font-size: 12px;
+}
+
+.bc-note.is-alert {
+  color: #8a5a00;
+  font-weight: 600;
+}
+
+.bc-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+}
+
+.bc-row dt {
+  color: var(--ph-muted);
+}
+
+.bc-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bc-row small {
+  color: var(--ph-muted);
+}
+
+.bc-when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.bc-seller {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ph-line);
+}
+
+.bc-history {
+  border-top: 1px solid var(--ph-line);
+  font-size: 13px;
+}
+
+.bc-history summary {
+  padding: 10px 18px;
+  color: var(--ph-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bc-history ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 18px 14px;
+  list-style: none;
+}
+
+.bc-history li {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.bc-history time {
+  color: var(--ph-muted);
+}
+
+.bc-history small {
+  display: block;
+  color: var(--ph-muted);
+}
+
+@media (max-width: 760px) {
+  .bc-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bc-history li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

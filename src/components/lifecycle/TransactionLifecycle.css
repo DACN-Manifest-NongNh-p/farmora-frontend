@@ -1,0 +1,172 @@
+.lc {
+  display: grid;
+  gap: 16px;
+}
+
+.lc-next {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ph-surface-2, #f4f6f3);
+  font-size: 0.92rem;
+}
+
+.lc-next--you {
+  background: #fff6e0;
+  color: #6b4a00;
+}
+
+.lc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.lc-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.lc-head h2 small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ph-muted, #6b7280);
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.lc-form {
+  display: grid;
+  gap: 12px;
+}
+
+.lc-inset {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--ph-surface-2, #f7f8f6);
+}
+
+.lc-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.lc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lc-row input[type="number"] {
+  width: 90px;
+}
+
+.lc-row input:not([type]),
+.lc-row input[type="text"] {
+  flex: 1 1 180px;
+}
+
+.lc-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.lc-fail {
+  color: #b42318;
+}
+
+.lc-items {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.lc-items li {
+  padding: 10px 12px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 10px;
+}
+
+.lc-items p {
+  margin: 4px 0;
+}
+
+.lc-inline-actions {
+  display: inline-flex;
+  gap: 10px;
+  margin-left: 10px;
+  flex-wrap: wrap;
+}
+
+.lc-timeline {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--ph-line, #e5e7eb);
+  display: grid;
+  gap: 8px;
+}
+
+.lc-timeline time {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ph-muted, #6b7280);
+}
+
+.lc-ev--delay strong,
+.lc-ev--delay span {
+  color: #b54708;
+}
+
+.lc-money td {
+  padding: 8px 6px;
+}
+
+.lc-struck td {
+  text-decoration: line-through;
+  color: var(--ph-muted, #6b7280);
+}
+
+.lc-total td {
+  border-top: 2px solid var(--ph-line, #e5e7eb);
+}
+
+.lc-block {
+  display: block;
+  color: var(--ph-muted, #6b7280);
+}
+
+.lc-versions {
+  margin-top: 10px;
+  font-size: 0.88rem;
+}
+
+.lc-versions ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* A shipment of a transaction, on the buyer home. */
+.lc-ship-card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.lc-ship-card span {
+  color: var(--ph-muted, #6b7280);
+  font-size: 0.88rem;
+}

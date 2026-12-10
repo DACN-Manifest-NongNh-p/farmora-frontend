@@ -1,0 +1,17 @@
+# Runs the production build (nginx) locally, e.g. to check routing before a deployment.
+# For day-to-day development use `npm run dev` instead.
+# Build arguments come from .env (copy .env.example); the defaults match the local backend.
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8081}
+        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-agri-platform}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-farmora-web}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8082}
+    image: farmora-frontend
+    # Port 5173 keeps the origin that Keycloak (FRONTEND_URL) and the API's CORS allow by default.
+    # Stop `npm run dev` first: both use this port.
+    ports:
+      - "5173:80"

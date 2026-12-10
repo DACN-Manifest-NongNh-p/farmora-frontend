@@ -1,0 +1,271 @@
+.auth-page {
+  --auth-ink: #26382b;
+  --auth-muted: #69766d;
+  --auth-green: #477653;
+  --auth-line: #dfe7dd;
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px 20px;
+  color: var(--auth-ink);
+  background:
+    radial-gradient(ellipse at 8% 8%, rgba(211, 225, 191, 0.45), transparent 36%),
+    #f5f6ef;
+}
+
+.auth-shell {
+  display: grid;
+  width: min(100%, 1040px);
+  min-height: 670px;
+  grid-template-columns: 0.78fr 1fr;
+  overflow: hidden;
+  border: 1px solid rgba(49, 75, 53, 0.12);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(41, 57, 42, 0.13), 0 3px 10px rgba(41, 57, 42, 0.04);
+  animation: auth-enter 480ms ease both;
+}
+
+.auth-visual {
+  position: relative;
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 34px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(23, 43, 28, 0.12), rgba(23, 43, 28, 0.84)), url("@/assets/auth-pic.jpg") center / cover;
+}
+
+.auth-visual::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  content: "";
+  pointer-events: none;
+}
+
+.auth-brand {
+  z-index: 1;
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: white;
+}
+
+.auth-visual-copy {
+  z-index: 1;
+  max-width: 340px;
+  padding-bottom: 18px;
+}
+
+.auth-kicker,
+.auth-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d5e5bb;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.auth-visual-copy h2 {
+  margin: 18px 0 12px;
+  color: white;
+  font-family: var(--sans);
+  font-size: clamp(30px, 3.4vw, 40px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.auth-visual-copy p,
+.auth-visual-caption {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.auth-visual-caption {
+  z-index: 1;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.auth-content {
+  align-self: center;
+  width: 100%;
+  max-width: 590px;
+  margin: 0 auto;
+  padding: 44px clamp(30px, 5vw, 62px);
+}
+
+.auth-heading { margin-bottom: 26px; }
+.auth-step { color: var(--auth-green); font-size: 10px; }
+.auth-heading h1 {
+  margin: 10px 0 7px;
+  color: var(--auth-ink);
+  font-family: var(--sans);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.auth-heading p { color: var(--auth-muted); font-size: 13px; line-height: 1.55; }
+.auth-form { display: grid; gap: 14px; }
+.auth-field { display: grid; gap: 6px; }
+.auth-field label,
+.role-fieldset legend {
+  color: #35453a;
+  font-size: 12px;
+  font-weight: 650;
+}
+.auth-field label span,
+.role-fieldset legend span { color: #bd6d4a; }
+.auth-field input {
+  width: 100%;
+  height: 43px;
+  padding: 0 12px;
+  border: 1px solid var(--auth-line);
+  border-radius: 7px;
+  outline: none;
+  color: var(--auth-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.auth-field input:focus { border-color: #6a9672; box-shadow: 0 0 0 3px rgba(91, 137, 100, 0.14); }
+.auth-field input[aria-invalid="true"] { border-color: #c65e4e; }
+.auth-password-wrap { position: relative; }
+.auth-password-wrap input { padding-right: 44px; }
+.auth-visibility {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 5px;
+  color: #718075;
+  background: transparent;
+  cursor: pointer;
+}
+.auth-visibility:hover { color: var(--auth-green); background: #f0f5ef; }
+.auth-visibility:focus-visible,
+.auth-submit:focus-visible,
+.role-option:focus-within { outline: 3px solid rgba(91, 137, 100, 0.35); outline-offset: 2px; }
+.role-fieldset { min-width: 0; margin: 2px 0 0; padding: 0; border: 0; }
+.role-fieldset legend { margin-bottom: 8px; padding: 0; }
+.role-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.role-option {
+  position: relative;
+  display: flex;
+  min-height: 174px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 12px;
+  border: 1px solid var(--auth-line);
+  border-radius: 13px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+.role-option:hover { transform: translateY(-2px); border-color: #a8c2a8; background: #fbfcf9; }
+.role-option--selected { border-color: #426a4b; background: #e7efdf; }
+.role-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.role-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 50%;
+  color: #344d39;
+  background: #f1f0e7;
+}
+.role-option--selected .role-icon { color: #fff; background: #183d27; }
+.role-check { position: absolute; top: 15px; right: 13px; color: #183d27; }
+.role-copy { display: grid; gap: 6px; }
+.role-copy strong { color: #26382b; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.role-copy > span { color: #68756b; font-size: 11px; line-height: 1.45; }
+.auth-error { color: #ad493d; font-size: 11px; line-height: 1.35; }
+.auth-submit {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 3px;
+  border: 0;
+  border-radius: 7px;
+  color: #fff;
+  background: #477653;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.auth-submit:hover:not(:disabled) { transform: translateY(-1px); background: #386445; }
+.auth-submit:disabled { opacity: 0.7; cursor: wait; }
+.auth-spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: auth-spin 700ms linear infinite; }
+.auth-switch { margin: 19px 0 0; color: var(--auth-muted); text-align: center; font-size: 12px; }
+.auth-switch a { color: var(--auth-green); font-weight: 700; text-decoration: none; }
+.auth-switch a:hover { text-decoration: underline; }
+.auth-success { margin: -8px 0 18px; padding: 10px 12px; border: 1px solid #d4e6d1; border-radius: 7px; color: #315c3a; background: #f1f8ef; font-size: 12px; }
+.auth-footer { margin: 14px 0 0; color: #8b958a; font-size: 11px; }
+
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+@keyframes auth-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 760px) {
+  .auth-page { justify-content: flex-start; padding: 18px 14px 14px; }
+  .auth-shell { width: min(100%, 520px); min-height: 0; grid-template-columns: 1fr; border-radius: 15px; }
+  .auth-visual { min-height: 135px; padding: 19px 22px; background-position: center 45%; }
+  .auth-brand { font-size: 18px; }
+  .auth-brand img { width: 29px; height: 29px; }
+  .auth-visual-copy { display: none; }
+  .auth-visual-caption { margin-top: 20px; font-size: 10px; }
+  .auth-content { padding: 28px 22px 26px; }
+  .auth-heading { margin-bottom: 21px; }
+  .auth-heading h1 { font-size: 30px; }
+  .role-options { grid-template-columns: 1fr; gap: 8px; }
+  .role-option { min-height: 0; flex-direction: row; align-items: center; gap: 11px; padding: 11px; border-radius: 9px; }
+  .role-icon { width: 36px; height: 36px; flex: 0 0 36px; }
+  .role-copy { gap: 3px; padding-right: 22px; }
+  .role-copy strong { font-size: 12px; }
+  .role-copy > span { font-size: 10px; }
+  .role-check { top: 50%; right: 10px; transform: translateY(-50%); }
+}
+
+@media (max-width: 380px) {
+  .auth-page { padding-inline: 9px; }
+  .auth-content { padding-inline: 17px; }
+  .role-copy > span { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-shell { animation: none; }
+  .auth-spinner { animation-duration: 1.5s; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}

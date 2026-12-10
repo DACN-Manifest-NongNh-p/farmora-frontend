@@ -1,0 +1,382 @@
+/* ================================
+   How It Works
+================================ */
+
+.how-it-works-section {
+  background: #173d2b;
+  color: #f7f8f2;
+  padding: 7rem 0;
+}
+
+.how-it-works-container {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* ---------- Header ---------- */
+
+.how-it-works-eyebrow {
+  color: #a8df3f;
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.how-it-works-title {
+  max-width: 850px;
+  margin: 1.25rem 0 0;
+
+  color: #f7f8f2;
+
+  font-family: var(--sans);
+  font-size: clamp(2.2rem, 4vw, 3.5rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+/* ================================
+   Steps Table
+================================ */
+
+.steps-list {
+  display: grid;
+  grid-template-columns: 1fr;
+
+  margin: 4.5rem 0 0;
+  padding: 0;
+
+  list-style: none;
+
+  overflow: hidden;
+
+  border: 1px solid rgba(247, 248, 242, 0.14);
+  border-radius: 1.5rem;
+
+  background: rgba(255, 255, 255, 0.015);
+}
+
+/* ---------- Step ---------- */
+
+.step-item {
+  position: relative;
+
+  min-width: 0;
+  padding: 2rem;
+
+  background: transparent;
+
+  border-bottom: 1px solid rgba(247, 248, 242, 0.12);
+
+  transition: background-color 300ms ease;
+}
+
+.step-item:hover {
+  background: rgba(168, 223, 63, 0.055);
+}
+
+/* ---------- Header ---------- */
+
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.step-number {
+  flex-shrink: 0;
+
+  color: #a8df3f;
+
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.step-rule {
+  display: block;
+  width: 100%;
+  height: 1px;
+
+  background: rgba(247, 248, 242, 0.16);
+
+  transition: background-color 300ms ease;
+}
+
+.step-item:hover .step-rule {
+  background: rgba(168, 223, 63, 0.5);
+}
+
+/* ---------- Title ---------- */
+
+.step-title {
+  margin: 2.25rem 0 0;
+
+  color: #f7f8f2;
+
+  font-family: var(--sans);
+  font-size: 1.65rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+
+  text-transform: uppercase;
+}
+
+/* ---------- Description ---------- */
+
+.step-body {
+  max-width: 390px;
+
+  margin: 0.8rem 0 0;
+
+  color: rgba(247, 248, 242, 0.68);
+
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+/* ================================
+   Tags
+================================ */
+
+.step-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+
+  margin: 1.25rem 0 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.step-tag {
+  padding: 0.35rem 0.75rem;
+
+  border: 1px solid rgba(247, 248, 242, 0.18);
+  border-radius: 999px;
+
+  color: rgba(247, 248, 242, 0.72);
+
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 400;
+
+  background: rgba(255, 255, 255, 0.025);
+
+  transition:
+    border-color 200ms ease,
+    color 200ms ease,
+    background-color 200ms ease;
+}
+
+.step-item:hover .step-tag {
+  border-color: rgba(168, 223, 63, 0.3);
+  color: #f7f8f2;
+  background: rgba(168, 223, 63, 0.04);
+}
+
+/* ================================
+   Tablet
+================================ */
+
+@media (min-width: 768px) {
+  .how-it-works-section {
+    padding: 8rem 0;
+  }
+
+  .how-it-works-container {
+    padding: 0 2.5rem;
+  }
+
+  .steps-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .step-item {
+    padding: 2.25rem;
+  }
+
+  /* vertical divider */
+  .step-item:nth-child(odd) {
+    border-right: 1px solid rgba(247, 248, 242, 0.12);
+  }
+
+  /* remove bottom border from last row */
+  .step-item:nth-last-child(-n + 2) {
+    border-bottom: none;
+  }
+}
+
+/* ================================
+   Desktop
+================================ */
+
+@media (min-width: 1024px) {
+  .steps-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .step-item {
+    min-height: 260px;
+    padding: 2.5rem;
+  }
+
+  /* Vertical dividers */
+  .step-item:nth-child(3n + 1),
+  .step-item:nth-child(3n + 2) {
+    border-right: 1px solid rgba(247, 248, 242, 0.12);
+  }
+
+  /* Horizontal divider */
+  .step-item:nth-child(-n + 3) {
+    border-bottom: 1px solid rgba(247, 248, 242, 0.12);
+  }
+
+  /* Bottom row */
+  .step-item:nth-child(n + 4) {
+    border-bottom: none;
+  }
+
+  .step-title {
+    font-size: 1.7rem;
+  }
+}
+
+/* ================================
+   Mobile
+================================ */
+
+@media (max-width: 767px) {
+  .steps-list {
+    margin-top: 3.5rem;
+  }
+
+  .step-item {
+    padding: 2rem;
+  }
+
+  .step-item:last-child {
+    border-bottom: none;
+  }
+
+  .step-title {
+    margin-top: 2rem;
+    font-size: 1.5rem;
+  }
+}
+/* ---------- Four stops, each a shortcut to its demo ---------- */
+.how-it-works-title span {
+  color: #a8df3f;
+}
+
+.hiw-road {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 3.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hiw-road::before {
+  position: absolute;
+  top: 28px;
+  right: 12%;
+  left: 12%;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(168, 223, 63, 0.5) 0 12px, transparent 12px 20px);
+  content: "";
+}
+@media (max-width: 900px) {
+  .hiw-road {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hiw-road::before {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .hiw-road {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hiw-stop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  border: 1px solid rgba(247, 248, 242, 0.12);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f7f8f2;
+  transition: background-color 0.25s, border-color 0.25s, transform 0.25s;
+}
+.hiw-stop:hover {
+  border-color: rgba(168, 223, 63, 0.5);
+  background: rgba(255, 255, 255, 0.07);
+  transform: translateY(-3px);
+}
+.hiw-icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  margin-top: -2.9rem;
+  place-items: center;
+  border: 4px solid #173d2b;
+  border-radius: 50%;
+  color: #173d2b;
+  background: #a8df3f;
+}
+.hiw-n {
+  margin-top: 0.4rem;
+  color: #a8df3f;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.hiw-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.hiw-body {
+  margin: 0;
+  color: rgba(247, 248, 242, 0.72);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.hiw-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+.hiw-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  color: #173d2b;
+  background: #f7f8f2;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+.hiw-link:hover {
+  background: #a8df3f;
+}

@@ -1,0 +1,109 @@
+.sp-todo,
+.sp-setup,
+.sp-tx,
+.sp-versions,
+.sp-docs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.sp-todo a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sp-todo a span {
+  flex: 1;
+}
+
+.sp-todo a:hover {
+  border-color: currentColor;
+}
+
+.sp-setup li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b54708;
+}
+
+.sp-setup li.is-done {
+  color: #067647;
+}
+
+.sp-setup + .ph-btn {
+  margin-top: 12px;
+}
+
+.sp-tx li,
+.sp-versions li {
+  display: grid;
+  gap: 2px;
+}
+
+.sp-tx small,
+.sp-versions small {
+  color: var(--ph-muted, #6b7280);
+}
+
+.sp-areas {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.sp-area {
+  padding: 14px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 12px;
+}
+
+.sp-area h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sp-docs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sp-crop,
+.sp-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-crop {
+  padding: 8px;
+  border: 1px dashed var(--ph-line, #e5e7eb);
+  border-radius: 10px;
+}
+
+.sp-crop input[type="number"] {
+  width: 100px;
+}
+
+.sp-crop label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.sp-split {
+  width: 90px;
+}
