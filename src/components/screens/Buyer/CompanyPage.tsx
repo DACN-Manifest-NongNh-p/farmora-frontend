@@ -1,319 +1,364 @@
-// B0-Buyer: business profile, representative, documents and verification status (BRD 0.1).
-import { useState, type ReactNode } from "react";
-import { VerifyDemo } from "../LandingPage/sections/Demos";
-import { ArrowLeft, FileText, Trash2, Upload } from "lucide-react";
+// B0-Buyer: business, registered address, representative, procurement and documents, verified on
+// the backend in two checks (business, then representative).
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSite } from "@/lib/site";
+import { getKeycloakIdentity } from "@/lib/keycloak";
 import {
-  BUSINESS_TYPE_LABEL,
-  DOCUMENT_TYPE_LABEL,
-  needsRegistrationNumber,
-  PROVINCES,
-  REPRESENTATIVE_TYPE_LABEL,
-  SUPPLY_REGIONS,
-  VERIFICATION_LABEL,
-} from "./model/catalog";
-import { addDocument, demoSetVerification, legalFieldsChanged, removeDocument, saveProfile, submitProfile, useBuyerData } from "./model/store";
-import { formatDateTime } from "./model/time";
-import type { BusinessType, BuyerProfile, DocumentType, RepresentativeType, VerificationStatus } from "./model/types";
-import type { Errors } from "./model/validation";
-import { Field, FormError, History, PageHead, Pill, Steps } from "./ui/parts";
-import { VERIFICATION_TONE } from "./ui/tones";
+  AddressSearch,
+  CoordinatorAsk,
+  FormSection,
+  HeadActions,
+  LoadFailed,
+  Loading,
+  PaperFields,
+  ProvinceInput,
+  requestedDocuments,
+  ReviewTrack,
+  ServerProblem,
+  Timeline,
+  usePapers,
+} from "@/components/verification/VerificationKit";
+import { buyerApi, refreshSummary, useAction, useResource } from "@/lib/verification/api";
+import { BUSINESS_TYPE_LABEL, canSubmit, FREQUENCY_LABEL, formatDay, formatWhen, ownerCanEdit, PROVINCES, REP_TYPE_LABEL } from "@/lib/verification/labels";
+import type { BusinessType, BuyerProfile, BuyerProfileInput, Frequency, RepType } from "@/lib/verification/types";
+import { Field, PageHead } from "./ui/parts";
+import { Combobox, toOptions } from "@/components/ui/Combobox";
+import { syncBuyerProfile } from "./model/store";
 
-const STEPS = ["Profile", "Submitted", "Business checked", "Verified"];
+const STEPS = ["Details", "Submitted", "Business check", "Representative check", "Verified"];
 
-function stepOf(status: VerificationStatus) {
-  if (status === "NOT_SUBMITTED" || status === "NEEDS_ADDITIONAL_INFORMATION" || status === "REJECTED") return 0;
-  if (status === "PENDING_VERIFICATION") return 1;
-  if (status === "UNDER_REVIEW") return 2;
-  return 4;
+const CRITICAL: (keyof BuyerProfileInput)[] = ["businessName", "businessType", "businessRegNo", "taxCode", "country", "province", "ward", "streetAddress", "repName", "repPosition", "repEmail", "repPhone", "repType"];
+
+function stepOf(profile: BuyerProfile) {
+  switch (profile.review.status) {
+    case "PENDING_VERIFICATION":
+      return 1;
+    case "UNDER_REVIEW":
+      return profile.currentStage === "REPRESENTATIVE" ? 3 : 2;
+    case "VERIFIED":
+      return 5;
+    default:
+      return 0;
+  }
 }
 
-/** Documents the buyer must upload for this business type and representative (FR-B0B-08). */
-function requiredDocuments(profile: BuyerProfile): { type: DocumentType; why: string; required: boolean }[] {
+const toInput = (profile: BuyerProfile): BuyerProfileInput => {
+  const account = getKeycloakIdentity();
+  const fresh = !profile.created;
+  return {
+    businessName: profile.businessName ?? "",
+    businessType: (profile.businessType as BusinessType) ?? "",
+    businessRegNo: profile.businessRegNo ?? "",
+    taxCode: profile.taxCode ?? "",
+    industry: profile.industry ?? "",
+    businessDescription: profile.businessDescription ?? "",
+    website: profile.website ?? "",
+    businessEmail: profile.businessEmail ?? "",
+    businessPhone: profile.businessPhone ?? "",
+    country: profile.country ?? "VN",
+    province: profile.province ?? "",
+    ward: profile.ward ?? "",
+    streetAddress: profile.streetAddress ?? "",
+    addressPlaceRef: profile.addressPlaceRef,
+    repName: profile.repName ?? (fresh ? account.name : ""),
+    repPosition: profile.repPosition ?? "",
+    repEmail: profile.repEmail ?? (fresh ? account.email : ""),
+    repPhone: profile.repPhone ?? (fresh ? account.phone : ""),
+    repType: (profile.repType as RepType) ?? "",
+    expectedPurchaseVolume: profile.expectedPurchaseVolume ?? "",
+    procurementFrequency: (profile.procurementFrequency as Frequency) ?? "",
+    procurementProductIds: profile.procurementProductIds ?? [],
+    preferredProvinces: profile.preferredProvinces ?? [],
+  };
+};
+
+const COUNTRIES: Record<string, string> = { VN: "Vietnam", KH: "Cambodia", LA: "Laos", TH: "Thailand", CN: "China", SG: "Singapore", JP: "Japan", KR: "South Korea", US: "United States" };
+/** Companies, cooperatives and the like use their enterprise code as tax code; the others have their own. */
+const OWN_TAX_CODE: BusinessType[] = ["HOUSEHOLD_BUSINESS", "OTHER"];
+
+function requiredKeys(input: BuyerProfileInput): (keyof BuyerProfileInput)[] {
   return [
-    { type: "BUSINESS_REGISTRATION", why: "Registration certificate, or the equivalent for your business type.", required: true },
-    { type: "AUTHORIZATION_DOCUMENT", why: "You act for the business on its legal representative's authority.", required: profile.representativeType === "AUTHORIZED_REPRESENTATIVE" },
-    { type: "TAX_DOCUMENT", why: "Only if your tax code is not on the registration certificate.", required: false },
-    { type: "REPRESENTATIVE_DOCUMENT", why: "When Farmora asks for it.", required: false },
+    "businessName",
+    "businessType",
+    "industry",
+    ...(input.businessType !== "OTHER" ? (["businessRegNo"] as const) : []),
+    "businessEmail",
+    "businessPhone",
+    "country",
+    "province",
+    "ward",
+    "streetAddress",
+    "repType",
+    "repName",
+    "repPosition",
+    "repEmail",
+    "repPhone",
   ];
 }
 
-function Section({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+export default function CompanyPage() {
+  const resource = useResource(() => buyerApi.profile());
+  useEffect(() => {
+    if (resource.data) syncBuyerProfile(resource.data);
+  }, [resource.data]);
+
   return (
-    <section className="ph-card bf-form-section">
-      <h2>{title}</h2>
-      {sub && <p className="ph-section-sub">{sub}</p>}
-      <div className="bf-grid">{children}</div>
-    </section>
+    <main className="ph-main bf-page vf-page">
+      <Link to="/buyer" className="ph-back">
+        <ArrowLeft size={16} /> Home
+      </Link>
+      {resource.error && !resource.data ? (
+        <LoadFailed problem={resource.error} onRetry={resource.reload} />
+      ) : !resource.data ? (
+        <Loading />
+      ) : (
+        <ProfileForm
+          profile={resource.data}
+          onChange={(next) => {
+            resource.replace(next);
+            void refreshSummary();
+          }}
+        />
+      )}
+    </main>
   );
 }
 
-export default function CompanyPage() {
-  const data = useBuyerData();
-  const catalog = useSite().products.filter((product) => product.active);
-  const saved = data.profile;
-  const [draft, setDraft] = useState<BuyerProfile>(saved);
-  const [errors, setErrors] = useState<Errors>({});
-  const [message, setMessage] = useState<string | null>(null);
-  const [docType, setDocType] = useState<DocumentType>("BUSINESS_REGISTRATION");
+function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (next: BuyerProfile) => void }) {
+  const products = useSite().products.filter((product) => product.active && product.id !== undefined);
+  const saved = useMemo(() => toInput(profile), [profile]);
+  const [draft, setDraft] = useState<BuyerProfileInput>(saved);
+  useEffect(() => setDraft(saved), [saved]);
+  const [tried, setTried] = useState(false);
+  const { busy, problem, run, setProblem } = useAction();
 
-  // Documents live on the saved profile; the draft keeps them in sync.
-  const profile = { ...draft, documents: saved.documents, status: saved.status, history: saved.history, reviewNote: saved.reviewNote, verifiedAt: saved.verifiedAt };
-  const reviewing = saved.status === "PENDING_VERIFICATION" || saved.status === "UNDER_REVIEW";
-  const canSubmit = ["NOT_SUBMITTED", "NEEDS_ADDITIONAL_INFORMATION", "REJECTED"].includes(saved.status);
-  const reverify = saved.status === "VERIFIED" && legalFieldsChanged(profile, saved);
-  const dirty = JSON.stringify(profile) !== JSON.stringify(saved);
+  const status = profile.review.status;
+  const editable = ownerCanEdit(status);
+  const ownTax = !draft.businessType || OWN_TAX_CODE.includes(draft.businessType);
+  const input: BuyerProfileInput = ownTax ? draft : { ...draft, taxCode: /^\d{10}(\d{3})?$/.test(draft.businessRegNo.trim()) ? draft.businessRegNo.trim() : "" };
+  const profileDirty = JSON.stringify(input) !== JSON.stringify(saved);
 
-  const set = <K extends keyof BuyerProfile>(key: K, value: BuyerProfile[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const text = (key: keyof BuyerProfile, label: string, options: { hint?: string; type?: string; wide?: boolean; legal?: boolean } = {}) => (
-    <Field label={`${label}`} error={errors[key]} hint={options.hint} wide={options.wide}>
-      <input type={options.type ?? "text"} value={profile[key] as string} disabled={reviewing} onChange={(event) => set(key, event.target.value as never)} />
+  const authorized = draft.repType === "AUTHORIZED_REPRESENTATIVE";
+  const registered = draft.businessType !== "OTHER";
+  const required = useMemo(() => [...(registered ? ["BUSINESS_REGISTRATION"] : []), "REPRESENTATIVE_DOCUMENT", ...(authorized ? ["AUTHORIZATION_DOCUMENT"] : [])], [registered, authorized]);
+  const requested = requestedDocuments(profile.review, profile.decisions);
+  const extra = useMemo(() => requested.filter((item) => !required.includes(item)), [requested, required]);
+  const shown = useMemo(() => [...required, ...extra], [required, extra]);
+  const papers = usePapers(shown, profile.documents);
+
+  const dirty = profileDirty || papers.dirty;
+  const critical = status === "VERIFIED" && (CRITICAL.some((key) => input[key] !== saved[key]) || papers.dirty);
+  const server = problem?.fields ?? {};
+  const keys = requiredKeys(draft);
+  const empty = keys.filter((key) => !String(draft[key]).trim());
+  const errors: Record<string, string> = { ...(tried ? Object.fromEntries(empty.map((key) => [key, "Required"])) : {}), ...server };
+  const done = (...fields: (keyof BuyerProfileInput)[]) => fields.every((key) => !keys.includes(key) || String(draft[key]).trim());
+  const paperDone = (doc: string) => !papers.incomplete.includes(doc);
+
+  const set = <K extends keyof BuyerProfileInput>(key: K, value: BuyerProfileInput[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  const text = (key: keyof BuyerProfileInput, label: string, options: { type?: string; wide?: boolean; inputMode?: "tel" | "email" | "numeric" | "url"; autoComplete?: string; placeholder?: string } = {}) => (
+    <Field label={label} required={keys.includes(key)} error={errors[key]} wide={options.wide}>
+      <input
+        type={options.type ?? "text"}
+        value={draft[key] as string}
+        disabled={!editable}
+        inputMode={options.inputMode}
+        autoComplete={options.autoComplete}
+        placeholder={options.placeholder}
+        onChange={(event) => set(key, event.target.value as never)}
+      />
     </Field>
   );
-  const toggle = (key: "procurementCategories" | "preferredRegions", value: string) =>
-    set(key, profile[key].includes(value) ? profile[key].filter((item) => item !== value) : [...profile[key], value]);
+  const paper = (doc: string, heading?: boolean) => <PaperFields key={doc} papers={papers} type={doc} editable={editable} heading={heading} serverErrors={server} />;
 
-  const save = () => {
-    const result = saveProfile(profile);
-    if (!result.ok) {
-      setErrors(result.errors);
-      return;
+  const save = async () => {
+    if (profileDirty || !profile.created) {
+      const next = await run("save", () => buyerApi.save(input));
+      if (!next) return false;
+      onChange(next);
     }
-    setErrors({});
-    setMessage(result.value.reverify ? "Saved. Your legal details changed, so the profile went back for verification; new trades are paused until it is verified again." : "Saved.");
+    const next = await papers.save((doc, fields) => run("save", () => buyerApi.declare(doc, fields)));
+    if (next === null) return false;
+    if (next) onChange(next);
+    return true;
   };
-
-  const submit = () => {
-    const result = submitProfile(profile);
-    if (!result.ok) {
-      setErrors(result.errors);
-      setMessage(null);
+  const submit = async () => {
+    setTried(true);
+    papers.showMissing();
+    if (empty.length > 0 || papers.incomplete.length > 0) {
+      setProblem({ message: "Fill in the fields marked in red.", fields: {} });
       return;
     }
-    setErrors({});
-    setMessage("Submitted. A Farmora coordinator checks your business, then your representative.");
+    if (dirty && !(await save())) return;
+    const next = await run("submit", () => buyerApi.submit());
+    if (next) onChange(next);
   };
 
   return (
-    <main className="ph-main bf-page">
-      <Link to="/buyer" className="ph-back">
-        <ArrowLeft size={16} /> Back to home
-      </Link>
+    <>
       <PageHead
         eyebrow="Business profile"
-        title={saved.businessName || "Your business"}
-        summary="Verified businesses can trade."
-        demo={<VerifyDemo />}
-        help="Farmora checks the business behind every buyer and the person acting for it. Until your profile is verified you can browse the market and keep demand drafts, but you cannot publish, bid, order or confirm."
-        actions={<Pill tone={VERIFICATION_TONE[saved.status]}>{VERIFICATION_LABEL[saved.status]}</Pill>}
+        title={profile.businessName || "Your business"}
+        actions={<HeadActions status={status} editable={editable} busy={busy} dirty={dirty} canSend={canSubmit(status)} saveLabel={critical ? "Save and re-verify" : undefined} onSave={() => void save()} onSubmit={() => void submit()} />}
       />
 
-      <section className="ph-card bf-verify">
-        <Steps
-          steps={STEPS}
-          current={stepOf(saved.status)}
-          stopped={saved.status === "NEEDS_ADDITIONAL_INFORMATION" ? "More information needed" : saved.status === "REJECTED" ? "Rejected" : undefined}
-        />
-        {saved.reviewNote && (
-          <p className="bf-callout bf-callout--warn">
-            <strong>Farmora coordinator:</strong> {saved.reviewNote}
-          </p>
-        )}
-        {saved.status === "VERIFIED" && saved.verifiedAt && <p className="ph-muted">Verified {formatDateTime(saved.verifiedAt)}. Changing sections A, B or C sends the profile back for review.</p>}
-        {reviewing && <p className="ph-muted">Your profile is locked while it is reviewed. Trading opens when it is verified.</p>}
+      <section className="ph-card vf-section">
+        <ReviewTrack status={status} steps={STEPS} current={stepOf(profile)} />
       </section>
 
-      <div className="bf-columns">
-        <div className="bf-col-main">
-          <Section title="A. Business">
-            {text("businessName", "Business name", { legal: true, wide: true })}
-            <Field label={`Business type`}>
-              <select value={profile.businessType} disabled={reviewing} onChange={(event) => set("businessType", event.target.value as BusinessType)}>
-                {Object.entries(BUSINESS_TYPE_LABEL).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {text("registrationNumber", needsRegistrationNumber(profile.businessType) ? "Registration number" : "Registration number (if any)", { legal: true })}
-            {text("taxCode", "Tax code (if any)", { legal: true, hint: "10 digits, or 10 + 3 for a branch" })}
-            {text("industry", "Industry")}
-            {text("businessEmail", "Business email", { type: "email" })}
-            {text("businessPhone", "Business phone", { type: "tel" })}
-            {text("website", "Website (optional)")}
-            <Field label="What the business does (optional)" wide>
-              <textarea rows={2} value={profile.description} disabled={reviewing} onChange={(event) => set("description", event.target.value)} />
-            </Field>
-          </Section>
+      <div className="vf-page vf-identity">
+        <CoordinatorAsk review={profile.review} decisions={profile.decisions} />
+        {(status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW") && (
+          <p className="vf-meta">
+            Submitted {formatWhen(profile.review.submittedAt)}
+            {profile.review.assignedCoordinatorName && ` · reviewing: ${profile.review.assignedCoordinatorName}`}
+          </p>
+        )}
+        {status === "VERIFIED" && profile.review.verifiedAt && <p className="vf-meta">Verified {formatWhen(profile.review.verifiedAt)}</p>}
+        {critical && <p className="bf-callout bf-callout--warn">Saving sends the profile for re-verification. New trades pause until then.</p>}
+        <ServerProblem problem={problem} />
 
-          <Section title="B. Registered address" sub="Head office or registered place of business. Delivery locations are chosen per demand and buy order.">
-            {text("country", "Country", { legal: true })}
-            <Field label={`Province`} error={errors.province}>
-              <select value={profile.province} disabled={reviewing} onChange={(event) => set("province", event.target.value)}>
-                <option value="">Choose…</option>
-                {PROVINCES.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
+        <FormSection title="Business" done={done("businessName", "businessType", "industry", "businessRegNo", "businessEmail", "businessPhone") && (!registered || paperDone("BUSINESS_REGISTRATION"))}>
+          <div className="bf-grid">
+            {text("businessName", "Business name", { wide: true, autoComplete: "organization" })}
+            <Field label="Business type" required error={errors.businessType}>
+              <Combobox value={draft.businessType} options={toOptions(BUSINESS_TYPE_LABEL)} disabled={!editable} ariaLabel="Business type" onChange={(value) => set("businessType", value as BusinessType)} />
             </Field>
-            {text("ward", "Ward", { legal: true })}
-            {text("streetAddress", "Street address", { legal: true, wide: true })}
-          </Section>
+            {text("industry", "Industry", { placeholder: "e.g. Fruit processing" })}
+            {registered && text("businessRegNo", ownTax ? "Registration number" : "Enterprise code", { inputMode: ownTax ? undefined : "numeric", placeholder: ownTax ? undefined : "10 digits" })}
+            {ownTax && text("taxCode", "Tax code", { inputMode: "numeric", placeholder: "10 or 13 digits" })}
+            {registered && paper("BUSINESS_REGISTRATION")}
+            {text("businessEmail", "Business email", { type: "email", inputMode: "email", autoComplete: "email" })}
+            {text("businessPhone", "Business phone", { type: "tel", inputMode: "tel", autoComplete: "tel" })}
+            {text("website", "Website", { inputMode: "url", placeholder: "https://" })}
+            <Field label="Description" wide error={errors.businessDescription}>
+              <textarea rows={2} value={draft.businessDescription} disabled={!editable} onChange={(event) => set("businessDescription", event.target.value)} />
+            </Field>
+          </div>
+        </FormSection>
 
-          <Section title="C. Representative" sub="The person who answers for the buyer's commitments on Farmora.">
-            <Field group label={`Representative type`} wide>
-              <div className="bf-radios">
-                {(Object.keys(REPRESENTATIVE_TYPE_LABEL) as RepresentativeType[]).map((type) => (
-                  <label key={type}>
-                    <input type="radio" name="rep" checked={profile.representativeType === type} disabled={reviewing} onChange={() => set("representativeType", type)} />
-                    {REPRESENTATIVE_TYPE_LABEL[type]}
-                  </label>
-                ))}
+        <FormSection title="Registered address" done={done("country", "province", "ward", "streetAddress")}>
+          <div className="bf-grid">
+            {editable && (
+              <div className="bf-field--wide">
+                <AddressSearch
+                  placeholder="Search the head office address"
+                  onPick={(place) =>
+                    setDraft((current) => ({
+                      ...current,
+                      province: place.province ?? current.province,
+                      ward: place.ward ?? current.ward,
+                      streetAddress: place.formattedAddress || current.streetAddress,
+                      addressPlaceRef: place.placeRef,
+                    }))
+                  }
+                />
               </div>
+            )}
+            <Field label="Country" required error={errors.country}>
+              <Combobox value={draft.country} options={toOptions(COUNTRIES)} disabled={!editable} ariaLabel="Country" onChange={(value) => set("country", value)} />
             </Field>
-            {text("representativeName", "Full name", { legal: true })}
-            {text("representativePosition", "Position", { legal: true })}
-            {text("representativeEmail", "Email", { legal: true, type: "email" })}
-            {text("representativePhone", "Phone", { legal: true, type: "tel" })}
-          </Section>
+            <Field label="Province" required error={errors.province}>
+              <ProvinceInput id="buyer-province" value={draft.province} disabled={!editable} onChange={(value) => set("province", value)} />
+            </Field>
+            {text("ward", "Ward / commune")}
+            {text("streetAddress", "Street address", { autoComplete: "street-address" })}
+          </div>
+        </FormSection>
 
-          <Section title="D. Procurement (optional)" sub="Helps suppliers and coordinators; you can change it any time.">
-            <Field group label="Products you usually buy" wide>
+        <FormSection title="Representative" done={done("repType", "repName", "repPosition", "repEmail", "repPhone") && paperDone("REPRESENTATIVE_DOCUMENT") && (!authorized || paperDone("AUTHORIZATION_DOCUMENT"))}>
+          <div className="vf-types vf-types--2" role="group" aria-label="Representative type">
+            {(Object.keys(REP_TYPE_LABEL) as RepType[]).map((type) => (
+              <button key={type} type="button" className="vf-type" aria-pressed={draft.repType === type} disabled={!editable} onClick={() => set("repType", type)}>
+                <strong>{REP_TYPE_LABEL[type]}</strong>
+                <small>{type === "AUTHORIZED_REPRESENTATIVE" ? "Acts under a letter of authorisation" : "Named on the registration"}</small>
+              </button>
+            ))}
+          </div>
+          {errors.repType && <small className="bf-error">{errors.repType}</small>}
+          <div className="bf-grid">
+            {text("repName", "Full name", { autoComplete: "name" })}
+            {text("repPosition", "Position", { autoComplete: "organization-title" })}
+            {paper("REPRESENTATIVE_DOCUMENT")}
+            {text("repEmail", "Email", { type: "email", inputMode: "email", autoComplete: "email" })}
+            {text("repPhone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel" })}
+            {authorized && paper("AUTHORIZATION_DOCUMENT", true)}
+          </div>
+          {profile.authorizationExpiryDate && <p className="vf-meta">Authorisation valid until {formatDay(profile.authorizationExpiryDate)}</p>}
+        </FormSection>
+
+        {extra.length > 0 && (
+          <FormSection title="Requested by the coordinator" done={extra.every(paperDone)}>
+            <div className="bf-grid">{extra.map((doc) => paper(doc, true))}</div>
+          </FormSection>
+        )}
+
+        <FormSection title="Procurement">
+          <div className="bf-grid">
+            <Field group label="Products" wide>
               <div className="bf-checks">
-                {catalog.map((product) => (
-                  <label key={product.name}>
-                    <input type="checkbox" checked={profile.procurementCategories.includes(product.name)} disabled={reviewing} onChange={() => toggle("procurementCategories", product.name)} />
+                {products.map((product) => (
+                  <label key={product.id}>
+                    <input
+                      type="checkbox"
+                      disabled={!editable}
+                      checked={draft.procurementProductIds.includes(product.id as number)}
+                      onChange={() =>
+                        set(
+                          "procurementProductIds",
+                          draft.procurementProductIds.includes(product.id as number)
+                            ? draft.procurementProductIds.filter((id) => id !== product.id)
+                            : [...draft.procurementProductIds, product.id as number],
+                        )
+                      }
+                    />
                     {product.name}
                   </label>
                 ))}
               </div>
             </Field>
-            <Field group label="Regions you source from" wide>
-              <div className="bf-checks">
-                {SUPPLY_REGIONS.map((region) => (
-                  <label key={region}>
-                    <input type="checkbox" checked={profile.preferredRegions.includes(region)} disabled={reviewing} onChange={() => toggle("preferredRegions", region)} />
-                    {region}
-                  </label>
+            <Field group label="Sourcing regions" wide error={errors.preferredProvinces}>
+              <div className="bf-chips">
+                {draft.preferredProvinces.map((item) => (
+                  <span key={item} className="ph-chip ph-chip--active">
+                    {item}
+                    {editable && (
+                      <button type="button" className="ph-link-btn" aria-label={`Remove ${item}`} onClick={() => set("preferredProvinces", draft.preferredProvinces.filter((p) => p !== item))}>
+                        <X size={12} />
+                      </button>
+                    )}
+                  </span>
                 ))}
+                {editable && (
+                  <div className="vf-region-add">
+                    <Combobox
+                      value=""
+                      options={toOptions(PROVINCES.filter((item) => !draft.preferredProvinces.includes(item)))}
+                      placeholder="+ Add region"
+                      ariaLabel="Add a region"
+                      onChange={(value) => {
+                        if (value && !draft.preferredProvinces.includes(value)) set("preferredProvinces", [...draft.preferredProvinces, value]);
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             </Field>
-            {text("expectedVolume", "Expected volume")}
-            {text("procurementFrequency", "How often you buy")}
-          </Section>
-
-          <section className="ph-card bf-form-section">
-            <h2>E. Verification documents</h2>
-            <ul className="bf-doc-needs">
-              {requiredDocuments(profile).map((need) => {
-                const uploaded = profile.documents.some((doc) => doc.type === need.type);
-                return (
-                  <li key={need.type} className={uploaded ? "is-done" : need.required ? "is-needed" : undefined}>
-                    <strong>
-                      {DOCUMENT_TYPE_LABEL[need.type]} {need.required ? <Pill tone={uploaded ? "good" : "warn"}>{uploaded ? "Uploaded" : "Required"}</Pill> : <Pill tone="muted">If applicable</Pill>}
-                    </strong>
-                    <small>{need.why}</small>
-                  </li>
-                );
-              })}
-            </ul>
-            {errors.documents && (
-              <p className="bf-error" role="alert">
-                {errors.documents}
-              </p>
-            )}
-            <ul className="bf-docs">
-              {profile.documents.map((doc) => (
-                <li key={doc.id}>
-                  <FileText size={16} aria-hidden="true" />
-                  <span>
-                    <strong>{doc.fileName}</strong>
-                    <small>
-                      {DOCUMENT_TYPE_LABEL[doc.type]} · uploaded {formatDateTime(doc.uploadedAt)}
-                      {doc.review && ` · ${doc.review.status === "ACCEPTED" ? "accepted" : doc.review.status === "NEEDS_FIX" ? "needs a fix" : "rejected"}${doc.review.note ? `: ${doc.review.note}` : ""}`}
-                    </small>
-                  </span>
-                  {!reviewing && (
-                    <button type="button" className="ph-btn ph-btn--icon" aria-label={`Remove ${doc.fileName}`} onClick={() => removeDocument(doc.id)}>
-                      <Trash2 size={15} />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {!reviewing && (
-              <div className="bf-upload">
-                <select value={docType} onChange={(event) => setDocType(event.target.value as DocumentType)} aria-label="Document type">
-                  {Object.entries(DOCUMENT_TYPE_LABEL).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <label className="ph-btn">
-                  <Upload size={15} /> Upload file
-                  <input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    className="ph-sr-only"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) addDocument(docType, file.name);
-                      event.target.value = "";
-                    }}
-                  />
-                </label>
-              </div>
-            )}
-          </section>
-        </div>
-
-        <aside className="bf-col-side">
-          <div className="ph-card bf-sticky">
-            <h2>{canSubmit ? "Submit for verification" : "Save changes"}</h2>
-            {canSubmit ? (
-              <p className="ph-muted">Farmora checks the business against your documents and public records, then the representative. You can save a draft any time.</p>
-            ) : reverify ? (
-              <p className="bf-callout bf-callout--warn">You changed a legal detail. Saving sends the profile back for verification and pauses new trades until it is verified again.</p>
-            ) : (
-              <p className="ph-muted">Contact and procurement details save straight away.</p>
-            )}
-            <FormError errors={errors} />
-            {Object.keys(errors).filter((key) => key !== "form").length > 0 && <p className="bf-error">Fix the highlighted fields.</p>}
-            {message && (
-              <p className="bf-callout" role="status">
-                {message}
-              </p>
-            )}
-            <div className="bf-stack">
-              {canSubmit && (
-                <button type="button" className="ph-btn ph-btn--primary" onClick={submit}>
-                  Submit for verification
-                </button>
-              )}
-              <button type="button" className={canSubmit ? "ph-btn" : "ph-btn ph-btn--primary"} disabled={reviewing || !dirty} onClick={save}>
-                {canSubmit ? "Save draft" : reverify ? "Save and re-verify" : "Save changes"}
-              </button>
-            </div>
+            {text("expectedPurchaseVolume", "Expected volume", { placeholder: "e.g. 20 t / month" })}
+            <Field label="How often you buy" error={errors.procurementFrequency}>
+              <Combobox value={draft.procurementFrequency} options={toOptions(FREQUENCY_LABEL)} clearable disabled={!editable} ariaLabel="How often you buy" onChange={(value) => set("procurementFrequency", value as Frequency)} />
+            </Field>
           </div>
+        </FormSection>
 
-          <History entries={saved.history} title="Verification history" />
-
-          <details className="ph-card bf-demo">
-            <summary>Demo: set verification status</summary>
-            <p className="ph-muted">Stands in for the coordinator, to see what each status allows.</p>
-            <div className="bf-chips">
-              {(Object.keys(VERIFICATION_LABEL) as VerificationStatus[]).map((status) => (
-                <button key={status} type="button" className={status === saved.status ? "ph-chip ph-chip--active" : "ph-chip"} onClick={() => demoSetVerification(status)}>
-                  {VERIFICATION_LABEL[status]}
-                </button>
-              ))}
-            </div>
-          </details>
-        </aside>
+        {(profile.decisions.length > 0 || profile.history.length > 0) && (
+          <FormSection title="History">
+            <Timeline decisions={profile.decisions} history={profile.history} />
+          </FormSection>
+        )}
       </div>
-    </main>
+    </>
   );
 }

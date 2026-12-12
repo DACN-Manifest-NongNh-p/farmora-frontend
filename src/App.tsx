@@ -31,7 +31,7 @@ import { DemandsPage as SupplierDemandsPage, DemandDetailPage as SupplierDemandD
 import { AuctionsPage as SupplierAuctionsPage, AuctionFormPage as SupplierAuctionFormPage, AuctionDetailPage as SupplierAuctionDetailPage } from './components/screens/Supplier/AuctionsPages'
 import { TransactionsPage as SupplierTransactionsPage, TransactionDetailPage as SupplierTransactionDetailPage } from './components/screens/Supplier/TransactionsPages'
 import CoordinatorLayout from './components/screens/Coordinator/CoordinatorLayout'
-import { CasesPage, CoordinatorHome, LogisticsDirectoryPage, SessionsPage, TransactionsMonitorPage, VerificationQueuePage } from './components/screens/Coordinator/CoordinatorPages'
+import { CasesPage, CoordinatorHome, LogisticsDirectoryPage, SessionsPage, TransactionsMonitorPage, VerificationQueuePage, VerificationReviewPage } from './components/screens/Coordinator/CoordinatorPages'
 import AdminLayout from './components/screens/Admin/AdminLayout'
 import AdminHome from './components/screens/Admin/AdminHome'
 import ContentPage from './components/screens/Admin/ContentPage'
@@ -126,6 +126,7 @@ function App() {
         >
           <Route index element={<CoordinatorHome />} />
           <Route path="verification" element={<VerificationQueuePage />} />
+          <Route path="verification/:kind/:id" element={<VerificationReviewPage />} />
           <Route path="sessions" element={<SessionsPage />} />
           <Route path="transactions" element={<TransactionsMonitorPage />} />
           <Route path="cases" element={<CasesPage />} />

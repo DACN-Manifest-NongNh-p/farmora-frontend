@@ -13,10 +13,12 @@ type Props = {
   roleLabel: string;
   /** More pages for this area, listed under "Your profile". */
   links?: { label: string; to: string; icon: LucideIcon }[];
+  /** False for an area without a profile page (coordinator). */
+  profilePage?: boolean;
 };
 
 /** Avatar in the top bar; opens a menu with the profile, account security and log out. */
-export function ProfileMenu({ area, roleLabel, links = [] }: Props) {
+export function ProfileMenu({ area, roleLabel, links = [], profilePage = true }: Props) {
   const profile = useProfile(area);
   const authenticated = isKeycloakAuthenticated();
   const [open, setOpen] = useState(false);
@@ -66,9 +68,11 @@ export function ProfileMenu({ area, roleLabel, links = [] }: Props) {
           </div>
 
           <div className="pf-panel-list">
-            <Link to={`/${area}/profile`} role="menuitem" onClick={close}>
-              <UserRound size={16} /> Your profile
-            </Link>
+            {profilePage && (
+              <Link to={`/${area}/profile`} role="menuitem" onClick={close}>
+                <UserRound size={16} /> Your profile
+              </Link>
+            )}
             {links.map(({ label, to, icon: Icon }) => (
               <Link key={to} to={to} role="menuitem" onClick={close}>
                 <Icon size={16} /> {label}

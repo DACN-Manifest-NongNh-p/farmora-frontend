@@ -1,0 +1,18 @@
+/* The image has transparent padding around the letters; the negative margins trim it in layout. */
+.fm-wordmark {
+  display: block;
+  width: auto;
+  user-select: none;
+}
+.fm-wordmark--sm {
+  height: 40px;
+  margin: -8px -6px;
+}
+.fm-wordmark--md {
+  height: 52px;
+  margin: -10px -8px;
+}
+.fm-wordmark--lg {
+  height: 72px;
+  margin: -14px -10px;
+}

@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { getPublic } from "@/lib/api";
 import { useSite } from "@/lib/site";
 import { CONTENT_FIELDS } from "@/lib/siteContent";
-import { isOpenRequest, useVerificationRequests } from "@/lib/verificationStore";
 import { stageOf, useFulfilmentState } from "@/lib/fulfilmentStore";
 import { useBuyerData } from "../Buyer/model/store";
 import { KEYCLOAK_CONSOLE } from "./data/adminApi";
@@ -14,7 +13,6 @@ type Tile = { icon: LucideIcon; label: string; value: string; note: string; to: 
 /** What the admin manages, how far it is from the defaults, and the platform at a glance. */
 export default function AdminHome() {
   const site = useSite();
-  const requests = useVerificationRequests();
   const { records, cases } = useFulfilmentState();
   const buyer = useBuyerData();
   const [health, setHealth] = useState<"checking" | "up" | "down">("checking");
@@ -42,7 +40,6 @@ export default function AdminHome() {
   const platform = [
     { label: "Open procurement demands", value: buyer.demands.filter((demand) => ["PUBLISHED", "CLOSED", "UNDER_EVALUATION"].includes(demand.status)).length },
     { label: "Transactions in progress", value: Object.values(records).filter((record) => stageOf(record) !== "COMPLETED").length },
-    { label: "Verifications waiting", value: requests.filter(isOpenRequest).length },
     { label: "Open coordinator cases", value: cases.filter((item) => item.status === "OPEN").length },
   ];
 

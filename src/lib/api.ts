@@ -15,25 +15,30 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
 /** A failed API call, with the server's explanation when it sent one (problem details "detail"). */
 export class ApiError extends Error {
   readonly status: number;
+  /** Field → message, from a 422 answer ("errors" of the problem details). */
+  readonly fields: Record<string, string>;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, fields: Record<string, string> = {}) {
     super(message);
     this.status = status;
+    this.fields = fields;
   }
 }
 
 async function readJson<T>(response: Response): Promise<T> {
   if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T;
   let detail = "";
+  let fields: Record<string, string> = {};
   try {
     const body = await response.json();
     detail = body.detail ?? body.message ?? "";
+    if (body.errors && typeof body.errors === "object") fields = body.errors;
   } catch {
     // No JSON body; the status says enough.
   }
   const fallback =
     response.status === 401 ? "Sign in again to continue." : response.status === 403 ? "Your account is not allowed to do this." : `The server answered ${response.status}.`;
-  throw new ApiError(detail || fallback, response.status);
+  throw new ApiError(detail || fallback, response.status, fields);
 }
 
 /** GET a public endpoint (no sign-in). */
@@ -67,4 +72,32 @@ export async function apiJson<T>(
     signal,
   });
   return readJson<T>(response);
+}
+
+/** Signed-in call with any method: a FormData body goes as multipart, anything else as JSON. */
+export async function apiRequest<T>(path: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
+  const form = body instanceof FormData;
+  const response = await apiFetch(path, {
+    method,
+    headers: body === undefined || form ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+    signal,
+  });
+  return readJson<T>(response);
+}
+
+/** Signed-in download, opened in a new tab (documents are served with the user's token, not a public link). */
+export async function openProtectedFile(path: string) {
+  const tab = window.open("", "_blank");
+  try {
+    const response = await apiFetch(path);
+    if (!response.ok) await readJson(response);
+    const url = URL.createObjectURL(await response.blob());
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
 }

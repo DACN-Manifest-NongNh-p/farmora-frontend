@@ -13,12 +13,10 @@ export function SellingBanner() {
     <div className="bf-banner bf-banner--warn" role="status">
       <ShieldAlert size={18} aria-hidden="true" />
       <p>
-        <strong>{blockers[0]}</strong> You can prepare plans and lot drafts; publishing lots, sell orders, proposals and auctions open once your identity and at least one
-        production area are verified.
-        {data.profile.coordinatorNote && <em> Coordinator: “{data.profile.coordinatorNote}”</em>}
+        <strong>{blockers[0]}</strong> Selling opens once your identity and one production area are verified.
       </p>
       <Link to="/supplier/verification" className="ph-btn">
-        Open verification
+        {data.profile.status === "NEEDS_ADDITIONAL_INFORMATION" ? "Fix now" : "Open"}
       </Link>
     </div>
   );

@@ -6,12 +6,13 @@ import type { AuctionStatus, LotStatus, MyProposal, ProposalStatus, SupplierTran
 
 export const VERIFY_LABEL: Record<VerifyStatus, string> = {
   NOT_SUBMITTED: "Not submitted",
-  PENDING_VERIFICATION: "Waiting for the coordinator",
-  NEEDS_ADDITIONAL_INFORMATION: "More information needed",
+  PENDING_VERIFICATION: "Waiting for review",
+  UNDER_REVIEW: "Under review",
+  NEEDS_ADDITIONAL_INFORMATION: "Action needed",
   VERIFIED: "Verified",
   REJECTED: "Rejected",
 };
-export const VERIFY_TONE: Record<VerifyStatus, Tone> = { NOT_SUBMITTED: "warn", PENDING_VERIFICATION: "info", NEEDS_ADDITIONAL_INFORMATION: "warn", VERIFIED: "good", REJECTED: "bad" };
+export const VERIFY_TONE: Record<VerifyStatus, Tone> = { NOT_SUBMITTED: "warn", PENDING_VERIFICATION: "info", UNDER_REVIEW: "info", NEEDS_ADDITIONAL_INFORMATION: "warn", VERIFIED: "good", REJECTED: "bad" };
 
 export const LOT_LABEL: Record<LotStatus, string> = {
   DRAFT: "Draft",

@@ -1,6 +1,6 @@
 import { LogOut, Moon, Sun, type LucideIcon } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
-import logoImage from "@/assets/logo.png";
+import { Wordmark } from "@/components/brand/Wordmark";
 import { getKeycloakUsername, isKeycloakAuthenticated, logoutFromKeycloak } from "@/lib/keycloak";
 import type { Theme } from "../data/theme";
 import { NotificationBell, type Notice } from "@/components/notifications/NotificationBell";
@@ -34,9 +34,8 @@ export function AreaSidebar({ home, pages, roleLabel, fallbackName, theme, onTog
   return (
     <header className="co-sidebar">
       <div className="co-sidebar-top">
-        <Link to={home} className="co-brand">
-          <img src={logoImage} alt="" />
-          <span>Farmora</span>
+        <Link to={home} className="co-brand" aria-label="Farmora home">
+          <Wordmark size="sm" />
         </Link>
         <NotificationBell items={[...announced, ...notifications]} align="left" onDismiss={(id) => void announcements.dismiss(id)} />
       </div>

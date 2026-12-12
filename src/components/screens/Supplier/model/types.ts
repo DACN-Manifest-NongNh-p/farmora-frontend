@@ -13,7 +13,7 @@ export type { HistoryEntry, QualityGrade, Mechanism, TransactionStatus, SessionT
 // ── B0 ──────────────────────────────────────────────────────────────────────
 
 /** Identity and each production area are verified separately (BR-B0-10). */
-export type VerifyStatus = "NOT_SUBMITTED" | "PENDING_VERIFICATION" | "NEEDS_ADDITIONAL_INFORMATION" | "VERIFIED" | "REJECTED";
+export type VerifyStatus = "NOT_SUBMITTED" | "PENDING_VERIFICATION" | "UNDER_REVIEW" | "NEEDS_ADDITIONAL_INFORMATION" | "VERIFIED" | "REJECTED";
 
 export type SupplierType = "INDIVIDUAL" | "HOUSEHOLD_BUSINESS" | "COOPERATIVE" | "ENTERPRISE";
 

@@ -1,0 +1,134 @@
+.fm-combo {
+  position: relative;
+  width: 100%;
+}
+.fm-combo-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--ph-line-strong, #c9cfc6);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ph-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.fm-combo-field:hover {
+  border-color: #aab3a8;
+}
+.fm-combo.is-open .fm-combo-field,
+.fm-combo-field:focus-within,
+button.fm-combo-field:focus-visible {
+  border-color: var(--ph-green);
+  outline: 3px solid var(--g-100, #e3f0e2);
+}
+.fm-combo .fm-combo-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: 14px;
+  cursor: inherit;
+}
+.fm-combo.is-open .fm-combo-field input {
+  cursor: text;
+}
+.fm-combo-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-combo-value.is-empty,
+.fm-combo-field input::placeholder {
+  color: var(--ph-muted);
+}
+.fm-combo-lead {
+  flex: none;
+  color: var(--ph-muted);
+}
+.fm-combo-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--ph-muted);
+  transition: transform 0.15s;
+}
+.fm-combo.is-open .fm-combo-chevron {
+  transform: rotate(180deg);
+}
+.fm-combo.is-disabled .fm-combo-field {
+  background: var(--ph-subtle, #f1f4ef);
+  color: var(--ph-muted);
+  cursor: default;
+}
+.fm-combo-list {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 200px;
+  max-height: 280px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--ph-line, #e3e6e1);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 36px -12px rgba(16, 32, 22, 0.28), 0 2px 6px rgba(16, 32, 22, 0.06);
+  animation: fm-combo-in 0.12s ease-out;
+}
+@keyframes fm-combo-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.fm-combo-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: var(--ph-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.fm-combo-list li span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fm-combo-list li small {
+  color: var(--ph-muted);
+  font-size: 12px;
+}
+.fm-combo-list li.is-active {
+  background: var(--ph-subtle, #f1f4ef);
+}
+.fm-combo-list li[aria-selected="true"] {
+  color: var(--ph-green-dark, #1f5131);
+  font-weight: 600;
+}
+.fm-combo-list li[aria-selected="true"] svg {
+  flex: none;
+  color: var(--ph-green, #2f6b3f);
+}
+.fm-combo-list li.fm-combo-empty {
+  color: var(--ph-muted);
+  cursor: default;
+}

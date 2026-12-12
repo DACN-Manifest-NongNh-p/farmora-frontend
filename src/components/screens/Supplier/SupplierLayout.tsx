@@ -1,15 +1,12 @@
 import { useEffect } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ShieldCheck, Sprout } from "lucide-react";
-import logoImage from "@/assets/logo.png";
-import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { useAnnouncementNotices } from "@/components/notifications/announcements";
-import { ProfileMenu } from "@/components/profile/ProfileMenu";
+import { Outlet, useLocation } from "react-router-dom";
+import { House, ShieldCheck } from "lucide-react";
+import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
-import { useMessageSimulation, useUnreadCount } from "@/lib/messageStore";
-import { useVerificationRequests } from "@/lib/verificationStore";
-import { startFulfilmentClock, useFulfilmentState, nextStep } from "@/lib/fulfilmentStore";
-import { applyVerificationDecisions, dismissNotice, pendingActions, SELF, startSupplierClock, useSupplierData } from "./model/store";
+import { useMessageSimulation } from "@/lib/messageStore";
+import { supplierApi } from "@/lib/verification/api";
+import { startFulfilmentClock } from "@/lib/fulfilmentStore";
+import { syncVerification, SELF, startSupplierClock } from "./model/store";
 import { SellingBanner } from "./ui";
 import "@/styles/workspace.css";
 import "../Buyer/styles/Buyer.css";
@@ -19,61 +16,23 @@ import "@/components/lifecycle/TransactionLifecycle.css";
 import "./Supplier.css";
 
 function SupplierTopBar() {
-  const announcements = useAnnouncementNotices("SUPPLIER");
-  const unread = useUnreadCount(SELF);
-  const data = useSupplierData();
-  const pending = pendingActions(data);
-  const { records } = useFulfilmentState();
-  const txTurns = data.transactions.filter((tx) => records[tx.code] && nextStep(records[tx.code]).who === "SUPPLIER").length;
-  const count = (value: number) =>
-    value > 0 ? (
-      <span className="ph-nav-count" aria-label={`${value} need you`}>
-        {value}
-      </span>
-    ) : null;
   return (
-    <header className="ph-topbar">
-      <Link to="/supplier" className="ph-brand">
-        <img src={logoImage} alt="" />
-        <span>Farmora</span>
-        <em>Supplier</em>
-      </Link>
-      <nav className="ph-nav" aria-label="Supplier pages">
-        <NavLink to="/supplier" end>
-          Home
-        </NavLink>
-        <NavLink to="/supplier/plans">Plans</NavLink>
-        <NavLink to="/supplier/lots">Supply lots{count(pending.drafts.length)}</NavLink>
-        <NavLink to="/supplier/sell-orders">Sell orders{count(pending.matches.length)}</NavLink>
-        <NavLink to="/supplier/demands">Demands{count(pending.awards.length + pending.rounds.length)}</NavLink>
-        <NavLink to="/supplier/auctions">Auctions{count(pending.toAllocate.length)}</NavLink>
-        <NavLink to="/supplier/transactions">Transactions{count(txTurns)}</NavLink>
-        <NavLink to="/supplier/messages">Messages{count(unread)}</NavLink>
-      </nav>
-      <div className="ph-account">
-        <NotificationBell
-          items={[...announcements.notices, ...data.notices]}
-          onDismiss={(id) => {
-            if (!announcements.dismiss(id)) dismissNotice(id);
-          }}
-        />
-        <ProfileMenu
-          area="supplier"
-          roleLabel="Supplier"
-          links={[
-            { label: "Verification & production areas", to: "/supplier/verification", icon: ShieldCheck },
-            { label: "Production plans", to: "/supplier/plans", icon: Sprout },
-          ]}
-        />
-      </div>
-    </header>
+    <WorkspaceTopBar
+      area="supplier"
+      audience="SUPPLIER"
+      roleLabel="Supplier"
+      pages={[
+        { label: "Home", to: "/supplier", end: true, icon: House },
+        { label: "Verification", to: "/supplier/verification", icon: ShieldCheck },
+      ]}
+      menu={[{ label: "Verification & production areas", to: "/supplier/verification", icon: ShieldCheck }]}
+    />
   );
 }
 
 /** Shell for all supplier pages: top bar, the selling gate, and the clocks that drive deadlines. */
 export default function SupplierLayout() {
   const location = useLocation();
-  const requests = useVerificationRequests();
   useMessageSimulation();
 
   useEffect(() => {
@@ -81,10 +40,17 @@ export default function SupplierLayout() {
     startFulfilmentClock();
   }, []);
 
-  // The coordinator decides in the shared queue (possibly in another tab); apply what was decided.
+  // Verification lives on the backend: copy where it stands into the supplier store on every visit.
   useEffect(() => {
-    applyVerificationDecisions(requests);
-  }, [requests]);
+    let live = true;
+    Promise.allSettled([supplierApi.profile(), supplierApi.areas()]).then(([profile, areas]) => {
+      if (!live) return;
+      syncVerification(profile.status === "fulfilled" ? profile.value : null, areas.status === "fulfilled" ? areas.value : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [location.pathname]);
 
   useEffect(() => {
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
@@ -95,7 +61,7 @@ export default function SupplierLayout() {
   return (
     <div className="producer-home buyer-area" id="top">
       <SupplierTopBar />
-      <SellingBanner />
+      {!location.pathname.startsWith("/supplier/verification") && <SellingBanner />}
       <Outlet />
       <PartyDrawer viewer={{ area: "supplier", self: SELF }} />
     </div>

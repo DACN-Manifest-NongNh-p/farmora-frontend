@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from "react";
 import { RULES } from "@/lib/site";
 import { loadSaved, saveState } from "@/lib/persist";
-import { latestFor, submitVerification, type VerificationRequest } from "@/lib/verificationStore";
+import type { Area as ServerArea, SupplierProfile as ServerSupplierProfile } from "@/lib/verification/types";
+import { METHOD_LABEL, OWNERSHIP_LABEL, SEASON_LABEL } from "@/lib/verification/labels";
 import { ensureFulfilment } from "@/lib/fulfilmentStore";
 import type { Notice } from "@/components/notifications/NotificationBell";
 import { CROPS, zoneForProvince } from "../../Buyer/model/catalog";
@@ -16,7 +17,6 @@ import type {
 } from "../../Buyer/model/types";
 import type {
   Allocation,
-  AreaCrop,
   BuyerBid,
   DeliveryMethod,
   Evidence,
@@ -28,7 +28,6 @@ import type {
   ProductionArea,
   ProductionPlan,
   SellOrder,
-  SupplierDoc,
   SupplierMatch,
   SupplierProfile,
   SupplierTransaction,
@@ -174,158 +173,75 @@ function createTransaction(input: Omit<SupplierTransaction, "code" | "status" | 
   return code;
 }
 
-// ── B0 identity ─────────────────────────────────────────────────────────────
+// ── B0: identity and areas come from the backend ────────────────────────────
 
-export const REQUIRED_DOCS: Record<SupplierProfile["type"], string[]> = {
-  INDIVIDUAL: ["ID card (CCCD)"],
-  HOUSEHOLD_BUSINESS: ["Representative ID"],
-  COOPERATIVE: ["Cooperative registration certificate", "Representative ID"],
-  ENTERPRISE: ["Business registration certificate", "Representative ID"],
+const TYPE_FROM_SERVER: Record<string, SupplierProfile["type"]> = {
+  INDIVIDUAL_FARMER: "INDIVIDUAL",
+  HOUSEHOLD_BUSINESS: "HOUSEHOLD_BUSINESS",
+  COOPERATIVE: "COOPERATIVE",
+  ENTERPRISE: "ENTERPRISE",
 };
 
-export function validateIdentity(profile: SupplierProfile): Errors {
-  const errors: Errors = {};
-  if (!profile.name.trim()) errors.name = "Enter the name.";
-  if (!/^[0-9 +]{9,14}$/.test(profile.phone.trim())) errors.phone = "Enter a valid phone number.";
-  if (!/^\S+@\S+\.\S+$/.test(profile.email.trim())) errors.email = "Enter a valid email.";
-  if (!profile.address.trim()) errors.address = "Enter the address.";
-  if (profile.type === "INDIVIDUAL" && !/^\d{12}$/.test(profile.idNumber ?? "")) errors.idNumber = "Enter the 12-digit ID number.";
-  if (profile.type !== "INDIVIDUAL" && !profile.representative?.trim()) errors.representative = "Name the representative.";
-  if ((profile.type === "COOPERATIVE" || profile.type === "ENTERPRISE") && !/^\d{10}(\d{3})?$/.test(profile.taxCode ?? "")) errors.taxCode = "Enter the 10- or 13-digit tax code.";
-  if (profile.type === "ENTERPRISE" && !profile.registrationNumber?.trim()) errors.registrationNumber = "Enter the enterprise registration number.";
-  const missing = REQUIRED_DOCS[profile.type].filter((type) => !profile.documents.some((doc) => doc.type === type));
-  if (missing.length) errors.documents = `Upload: ${missing.join(", ")}.`;
-  return errors;
-}
-
-export function saveIdentity(profile: SupplierProfile): Result {
-  if (state.profile.status === "PENDING_VERIFICATION") return fail({ form: "Your profile is being reviewed; you can edit it once the coordinator answers." });
-  set((current) => ({ ...current, profile: { ...profile, history: current.profile.history } }));
-  return ok(undefined);
-}
-
-export function submitIdentity(profile: SupplierProfile): Result {
-  const errors = validateIdentity(profile);
-  const blocked = failIf(errors);
-  if (blocked) return blocked;
-  const resent = state.profile.status === "NEEDS_ADDITIONAL_INFORMATION";
-  set((current) => ({ ...current, profile: { ...profile, status: "PENDING_VERIFICATION", coordinatorNote: undefined, history: [...current.profile.history, log("SUPPLIER", resent ? "Sent again" : "Submitted for verification")] } }));
-  submitVerification({
-    subject: "SUPPLIER_IDENTITY",
-    ref: SELF,
-    party: profile.name,
-    title: `${SUPPLIER_TYPE_LABEL[profile.type]} · ${profile.province}`,
-    facts: [
-      ["Type", SUPPLIER_TYPE_LABEL[profile.type]],
-      ["Contact", `${profile.contactName} · ${profile.phone} · ${profile.email}`],
-      ["Address", `${profile.address}, ${profile.province}`],
-      ...(profile.representative ? [["Representative", profile.representative] as [string, string]] : []),
-      ...(profile.idNumber ? [["ID number", profile.idNumber] as [string, string]] : []),
-      ...(profile.taxCode ? [["Tax code", profile.taxCode] as [string, string]] : []),
-      ...(profile.registrationNumber ? [["Registration number", profile.registrationNumber] as [string, string]] : []),
-    ],
-    documents: profile.documents.map((doc) => `${doc.type} (${doc.name})`),
-    live: true,
-  });
-  return ok(undefined);
-}
-
-export function addDoc(target: "profile" | string, type: string, name: string) {
-  const doc: SupplierDoc = { id: nextId("D"), type, name, uploadedAt: Date.now() };
-  set((current) =>
-    target === "profile"
-      ? { ...current, profile: { ...current.profile, documents: [...current.profile.documents, doc] } }
-      : { ...current, areas: current.areas.map((area) => (area.code === target ? { ...area, documents: [...area.documents, doc] } : area)) },
-  );
-  return doc;
-}
-
-export const SUPPLIER_TYPE_LABEL: Record<SupplierProfile["type"], string> = {
-  INDIVIDUAL: "Individual farmer",
-  HOUSEHOLD_BUSINESS: "Household business",
-  COOPERATIVE: "Cooperative",
-  ENTERPRISE: "Enterprise",
-};
-
-/** Applies the coordinator's decision on the identity (B0.2). */
-function decideIdentity(status: "VERIFIED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED", note?: string) {
-  set((current) => ({ ...current, profile: { ...current.profile, status, coordinatorNote: note, history: [...current.profile.history, log("COORDINATOR", status === "VERIFIED" ? "Verified" : status === "REJECTED" ? "Rejected" : "Needs more information", note)] } }));
-  notify("Identity verification", status === "VERIFIED" ? "Your identity is verified. You can declare production areas." : note ?? "The coordinator answered.", "/supplier/verification", status === "VERIFIED" ? "info" : "warning");
-}
-
-// ── B0 production areas ─────────────────────────────────────────────────────
-
-export type AreaDraft = Omit<ProductionArea, "code" | "status" | "history" | "createdAt" | "zone" | "pucVerified" | "coordinatorNote" | "fieldCheck">;
-
-export function validateArea(draft: AreaDraft): Errors {
-  const errors: Errors = {};
-  if (!draft.name.trim()) errors.name = "Name the area.";
-  if (!draft.province) errors.province = "Choose the province.";
-  if (!draft.commune.trim()) errors.commune = "Enter the commune or ward.";
-  if (!draft.address.trim()) errors.address = "Enter the address.";
-  if (!(draft.lat >= 8 && draft.lat <= 24 && draft.lng >= 102 && draft.lng <= 110)) errors.location = "Pick the location in Vietnam (latitude 8–24, longitude 102–110).";
-  if (!(draft.hectares > 0)) errors.hectares = "Enter the total area.";
-  if (!draft.ownership.trim()) errors.ownership = "Say who owns or manages it.";
-  if (draft.crops.length === 0) errors.crops = "Add at least one crop.";
-  draft.crops.forEach((crop, index) => {
-    if (!crop.crop || !crop.variety || !(crop.hectares > 0) || !crop.season || !crop.plantingFrom || !crop.harvestFrom || !(crop.expectedYield > 0)) errors[`crop${index}`] = "Fill in every field of this crop.";
-  });
-  const used = draft.crops.reduce((sum, crop) => sum + (crop.hectares || 0), 0);
-  if (used > draft.hectares) errors.crops = `The crops use ${used} ha, more than the ${draft.hectares} ha area (BR-B0-13).`;
-  if (draft.puc?.trim() && !draft.documents.some((doc) => doc.type === "PUC certificate")) errors.puc = "Upload the PUC certificate, or leave the PUC empty.";
-  if (draft.documents.length === 0) errors.documents = "Upload at least one document or photo.";
-  return errors;
-}
-
-export function declareArea(draft: AreaDraft): Result<string> {
-  if (state.profile.status !== "VERIFIED") return fail({ gate: "Verify your identity first; then you can declare production areas (BR-B0-14)." });
-  const blocked = failIf(validateArea(draft));
-  if (blocked) return blocked;
-  const code = nextId("PA");
-  const area: ProductionArea = { ...draft, code, pucVerified: false, status: "PENDING_VERIFICATION", zone: zoneForProvince(draft.province), createdAt: Date.now(), history: [log("SUPPLIER", "Declared")] };
-  set((current) => ({ ...current, areas: [area, ...current.areas] }));
-  requestAreaCheck(area);
-  return ok(code);
-}
-
-export function resubmitArea(code: string, draft: AreaDraft): Result {
-  const blocked = failIf(validateArea(draft));
-  if (blocked) return blocked;
-  set((current) => ({ ...current, areas: current.areas.map((area) => (area.code === code ? { ...area, ...draft, status: "PENDING_VERIFICATION", coordinatorNote: undefined, history: [...area.history, log("SUPPLIER", "Sent again")] } : area)) }));
-  const area = state.areas.find((item) => item.code === code);
-  if (area) requestAreaCheck(area);
-  return ok(undefined);
-}
-
-/** B0.4: the area goes to the coordinator's queue with its documents, location and PUC. */
-function requestAreaCheck(area: ProductionArea) {
-  submitVerification({
-    subject: "PRODUCTION_AREA",
-    ref: area.code,
-    party: state.profile.name,
-    title: `${area.code} · ${area.name}, ${area.hectares} ha`,
-    facts: [
-      ["Supplier", `${state.profile.name} (${state.profile.status === "VERIFIED" ? "verified" : "not verified"})`],
-      ["Location", `${area.address}, ${area.commune}, ${area.province} · ${area.lat}, ${area.lng}`],
-      ["Area", `${area.hectares} ha`],
-      ["Land use right", area.ownership],
-      ["Crops", area.crops.map((crop) => `${crop.crop} · ${crop.variety} · ${crop.hectares} ha · ${crop.method || "Conventional"}`).join("; ")],
-    ],
-    documents: area.documents.map((doc) => `${doc.type} (${doc.name})`),
-    puc: area.puc?.trim() || undefined,
-    live: true,
+/**
+ * Copies what the backend says about the supplier's identity and production areas into this store, so
+ * the selling gate, plans and lots work on the real verification state.
+ */
+export function syncVerification(profile: ServerSupplierProfile | null, areas: ServerArea[] | null) {
+  set((current) => {
+    const next = { ...current };
+    if (profile) {
+      next.profile = {
+        ...current.profile,
+        type: TYPE_FROM_SERVER[profile.supplierType ?? ""] ?? current.profile.type,
+        name: profile.legalName ?? current.profile.name,
+        contactName: profile.contactName ?? current.profile.contactName,
+        phone: profile.contactPhone ?? current.profile.phone,
+        email: profile.contactEmail ?? current.profile.email,
+        address: profile.address ?? current.profile.address,
+        representative: profile.representative ?? undefined,
+        idNumber: profile.identityDocNo ?? undefined,
+        taxCode: profile.taxCode ?? undefined,
+        registrationNumber: profile.businessRegNo ?? undefined,
+        status: profile.review.status,
+        coordinatorNote: profile.review.note ?? undefined,
+      };
+    }
+    if (areas) {
+      next.areas = areas.map((area) => ({
+        code: area.areaCode,
+        name: area.areaName,
+        province: area.province,
+        commune: area.ward,
+        address: area.detailAddress,
+        lat: area.latitude ?? 0,
+        lng: area.longitude ?? 0,
+        hectares: Number(area.totalAreaHa),
+        ownership: OWNERSHIP_LABEL[area.ownershipType] ?? area.ownershipType,
+        crops: area.crops.map((crop) => ({
+          id: `${area.areaCode}-${crop.cropNo}`,
+          crop: crop.productName,
+          variety: crop.varietyName,
+          hectares: Number(crop.cultivationAreaHa),
+          method: crop.cultivationMethod ? METHOD_LABEL[crop.cultivationMethod] : "",
+          season: crop.season ? SEASON_LABEL[crop.season] : "",
+          plantingFrom: crop.plantingDate ?? "",
+          harvestFrom: crop.harvestDate ?? "",
+          expectedYield: Number(crop.expectedYieldKg ?? 0),
+        })),
+        puc: area.puc ?? undefined,
+        pucVerified: area.pucVerified,
+        documents: [],
+        status: area.review.status,
+        coordinatorNote: area.review.note ?? undefined,
+        fieldCheck: area.inspection.requested,
+        zone: zoneForProvince(area.province),
+        createdAt: area.review.submittedAt ? Date.parse(area.review.submittedAt) : Date.now(),
+        history: [],
+      }));
+    }
+    return next;
   });
 }
-
-function decideArea(code: string, status: "VERIFIED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED", note?: string, checks?: { pucChecked?: boolean; fieldCheck?: boolean }) {
-  set((current) => ({
-    ...current,
-    areas: current.areas.map((area) => (area.code === code ? { ...area, status, coordinatorNote: note, fieldCheck: checks?.fieldCheck ?? area.fieldCheck, pucVerified: status === "VERIFIED" && !!area.puc && !!checks?.pucChecked, history: [...area.history, log("COORDINATOR", status === "VERIFIED" ? "Verified" : status === "REJECTED" ? "Rejected" : "Needs more information", note)] } : area)),
-  }));
-  notify("Production area", status === "VERIFIED" ? `${code} is verified.` : note ?? `${code}: the coordinator answered.`, "/supplier/verification", status === "VERIFIED" ? "info" : "warning");
-}
-
-export const emptyCrop = (): AreaCrop => ({ id: `C-${Math.random().toString(36).slice(2, 7)}`, crop: "", variety: "", hectares: 0, method: "", season: "", plantingFrom: "", harvestFrom: "", expectedYield: 0 });
 
 // ── B1 production plans ─────────────────────────────────────────────────────
 
@@ -950,22 +866,6 @@ export function startSupplierClock() {
       }
     }
   }, 1000);
-}
-
-// ── Coordinator decisions (B0.2, B0.4) ─────────────────────────────────────
-
-const DECIDED = ["VERIFIED", "NEEDS_ADDITIONAL_INFORMATION", "REJECTED"] as const;
-type Decided = (typeof DECIDED)[number];
-const decided = (item?: VerificationRequest): item is VerificationRequest & { status: Decided } => !!item && (DECIDED as readonly string[]).includes(item.status);
-
-/** Picks up the coordinator's answers from the shared queue and applies them to the profile and areas. */
-export function applyVerificationDecisions(requests: VerificationRequest[]) {
-  const identity = latestFor("SUPPLIER_IDENTITY", SELF, requests);
-  if (decided(identity) && state.profile.status === "PENDING_VERIFICATION") decideIdentity(identity.status, identity.note);
-  state.areas.forEach((area) => {
-    const request = latestFor("PRODUCTION_AREA", area.code, requests);
-    if (decided(request) && area.status === "PENDING_VERIFICATION") decideArea(area.code, request.status, request.note, { pucChecked: request.pucChecked, fieldCheck: request.fieldCheck });
-  });
 }
 
 // ── What waits for the supplier ─────────────────────────────────────────────

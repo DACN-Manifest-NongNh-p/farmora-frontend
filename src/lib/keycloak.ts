@@ -77,10 +77,15 @@ export function getKeycloakUsername() {
   return keycloak.tokenParsed?.preferred_username ?? keycloak.tokenParsed?.email ?? "";
 }
 
+/** The signed-in user's id (token subject), as the backend stores it. */
+export function getKeycloakSubject() {
+  return keycloak.tokenParsed?.sub ?? "";
+}
+
 /** Full name and email from the token, empty when not signed in or not set in Keycloak. */
 export function getKeycloakIdentity() {
-  const token = keycloak.tokenParsed as { name?: string; email?: string } | undefined;
-  return { name: token?.name ?? "", email: token?.email ?? "" };
+  const token = keycloak.tokenParsed as { name?: string; email?: string; phone?: string } | undefined;
+  return { name: token?.name ?? "", email: token?.email ?? "", phone: token?.phone ?? "" };
 }
 
 /** Roles that have their own area in the app, in priority order, with the area's home path. */

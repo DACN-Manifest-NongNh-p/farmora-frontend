@@ -6,9 +6,9 @@ import { useSyncExternalStore } from "react";
 import { RULES } from "@/lib/site";
 import { ensureFulfilment } from "@/lib/fulfilmentStore";
 import { loadSaved, saveState } from "@/lib/persist";
-import { latestFor, submitVerification, type VerificationRequest } from "@/lib/verificationStore";
+import type { BuyerProfile as ServerBuyerProfile } from "@/lib/verification/types";
 import type { Notice } from "@/components/notifications/NotificationBell";
-import { BUSINESS_TYPE_LABEL, canDeliver, meetsGrade, REPRESENTATIVE_TYPE_LABEL } from "./catalog";
+import { canDeliver, meetsGrade } from "./catalog";
 import { runSession, groupKey, type EngineOrder } from "./engine";
 import { endOfDay, formatDate, formatDateRange, HOUR, nextSlot, lockedSlot, slotsOn, todayIso, vnDate, type SessionSlot } from "./time";
 import {
@@ -16,7 +16,6 @@ import {
   validateBuyOrder,
   validateDemand,
   validateNegotiation,
-  validateProfile,
   validatePublish,
   type BidDraft,
   type BuyOrderDraft,
@@ -37,7 +36,6 @@ import type {
   BuyOrder,
   ClearingPrice,
   Demand,
-  DocumentType,
   MatchingSession,
   MatchResult,
   Mechanism,
@@ -161,131 +159,35 @@ export function verificationBlock(): Errors | null {
   return { form: why[status], gate: "verification" };
 }
 
-const LEGAL_FIELDS: (keyof BuyerProfile)[] = [
-  "businessName",
-  "businessType",
-  "registrationNumber",
-  "taxCode",
-  "country",
-  "province",
-  "ward",
-  "streetAddress",
-  "representativeName",
-  "representativePosition",
-  "representativeEmail",
-  "representativePhone",
-  "representativeType",
-];
+const BUSINESS_TYPES = ["PROCESSING_COMPANY", "DISTRIBUTOR", "WHOLESALER", "RETAILER", "FOOD_SERVICE", "EXPORTER", "COOPERATIVE", "HOUSEHOLD_BUSINESS", "OTHER"];
 
-export function legalFieldsChanged(next: BuyerProfile, previous = state.profile) {
-  return LEGAL_FIELDS.some((field) => next[field] !== previous[field]);
-}
-
-/** Saves the profile. Changing a legal field of a verified profile sends it back for review (FR-B0B-21). */
-export function saveProfile(next: BuyerProfile): Result<{ reverify: boolean }> {
-  const previous = state.profile;
-  const reverify = previous.status === "VERIFIED" && legalFieldsChanged(next, previous);
-  if (reverify) {
-    const errors = validateProfile(next);
-    if (Object.keys(errors).length) return fail(errors);
-  }
-  set((current) => ({
-    ...current,
-    profile: {
-      ...next,
-      status: reverify ? "PENDING_VERIFICATION" : previous.status,
-      history: [...previous.history, log("BUYER", reverify ? "Legal details changed, sent for re-verification" : "Profile saved")],
-    },
-  }));
-  if (reverify) sendForVerification(state.profile);
-  return ok({ reverify });
-}
-
-export function addDocument(type: DocumentType, fileName: string) {
-  set((current) => ({
-    ...current,
-    profile: { ...current.profile, documents: [...current.profile.documents, { id: `DOC-${Date.now()}`, type, fileName, uploadedAt: Date.now() }] },
-  }));
-}
-
-export function removeDocument(id: string) {
-  set((current) => ({ ...current, profile: { ...current.profile, documents: current.profile.documents.filter((doc) => doc.id !== id) } }));
-}
-
-/** B0B.2: submit for verification. */
-export function submitProfile(profile: BuyerProfile): Result {
-  if (!["NOT_SUBMITTED", "NEEDS_ADDITIONAL_INFORMATION", "REJECTED"].includes(state.profile.status))
-    return fail({ form: "This profile is already submitted." });
-  const errors = validateProfile(profile);
-  if (Object.keys(errors).length) return fail(errors);
-  set((current) => ({
-    ...current,
-    profile: { ...profile, status: "PENDING_VERIFICATION", reviewNote: undefined, history: [...current.profile.history, log("BUYER", "Submitted for verification")] },
-  }));
-  sendForVerification(state.profile);
-  return ok(undefined);
-}
-
-function setVerification(status: VerificationStatus, action: string, note?: string) {
+/** Copies where the business profile stands on the backend into this store, so the trading gate follows it. */
+export function syncBuyerProfile(server: ServerBuyerProfile) {
   set((current) => ({
     ...current,
     profile: {
       ...current.profile,
-      status,
-      verifiedAt: status === "VERIFIED" ? Date.now() : current.profile.verifiedAt,
-      reviewNote: status === "NEEDS_ADDITIONAL_INFORMATION" || status === "REJECTED" ? note : undefined,
-      history: [...current.profile.history, log("COORDINATOR", action, note)],
+      businessName: server.businessName ?? current.profile.businessName,
+      businessType: BUSINESS_TYPES.includes(server.businessType ?? "") ? (server.businessType as BuyerProfile["businessType"]) : current.profile.businessType,
+      registrationNumber: server.businessRegNo ?? "",
+      taxCode: server.taxCode ?? "",
+      industry: server.industry ?? "",
+      businessEmail: server.businessEmail ?? "",
+      businessPhone: server.businessPhone ?? "",
+      country: server.country ?? current.profile.country,
+      province: server.province ?? "",
+      ward: server.ward ?? "",
+      streetAddress: server.streetAddress ?? "",
+      representativeName: server.repName ?? "",
+      representativePosition: server.repPosition ?? "",
+      representativeEmail: server.repEmail ?? "",
+      representativePhone: server.repPhone ?? "",
+      representativeType: server.repType === "AUTHORIZED_REPRESENTATIVE" ? "AUTHORIZED_REPRESENTATIVE" : "LEGAL_REPRESENTATIVE",
+      status: server.review.status,
+      verifiedAt: server.review.verifiedAt ? Date.parse(server.review.verifiedAt) : undefined,
+      reviewNote: server.review.note ?? undefined,
     },
   }));
-}
-
-/** B0B.2 → B0B.3: the request goes to the coordinator's queue, which checks the business, then the representative. */
-function sendForVerification(profile: BuyerProfile) {
-  submitVerification({
-    subject: "BUYER",
-    ref: SELF,
-    party: profile.businessName,
-    title: `${BUSINESS_TYPE_LABEL[profile.businessType]} · ${profile.province}`,
-    facts: [
-      ["Registration number", profile.registrationNumber],
-      ["Tax code", profile.taxCode],
-      ["Industry", profile.industry],
-      ["Address", [profile.streetAddress, profile.ward, profile.province, profile.country].filter(Boolean).join(", ")],
-      ["Business contact", `${profile.businessEmail} · ${profile.businessPhone}`],
-      ["Representative", `${profile.representativeName}, ${profile.representativePosition} (${REPRESENTATIVE_TYPE_LABEL[profile.representativeType].toLowerCase()})`],
-      ["Representative contact", `${profile.representativeEmail} · ${profile.representativePhone}`],
-    ],
-    documents: profile.documents.map((doc) => `${doc.type} (${doc.fileName})`),
-    live: true,
-  });
-}
-
-/**
- * Applies the coordinator's decision from the shared queue (possibly made in another tab or session):
- * business checked → UNDER_REVIEW, then VERIFIED, or NEEDS_ADDITIONAL_INFORMATION / REJECTED with a note.
- */
-export function applyVerificationDecisions(requests: VerificationRequest[]) {
-  const request = latestFor("BUYER", SELF, requests);
-  if (!request || !request.live) return;
-  const current = state.profile.status;
-  if (current !== "PENDING_VERIFICATION" && current !== "UNDER_REVIEW") return;
-  if (request.status === "UNDER_REVIEW" && current === "PENDING_VERIFICATION") setVerification("UNDER_REVIEW", "Business verified; representative being checked");
-  else if (request.status === "VERIFIED") {
-    setVerification("VERIFIED", "Business and representative verified");
-    notify({ tone: "info", title: "Your business is verified", detail: "You can now publish demands, bid, place buy orders and confirm results.", link: { label: "Open profile", to: "/buyer/company" } });
-  } else if (request.status === "NEEDS_ADDITIONAL_INFORMATION" || request.status === "REJECTED") {
-    setVerification(request.status, request.status === "REJECTED" ? "Verification rejected" : "More information requested", request.note);
-    notify({ tone: "warning", title: request.status === "REJECTED" ? "Verification rejected" : "The coordinator needs more information", detail: request.note ?? "", link: { label: "Open profile", to: "/buyer/company" } });
-  }
-}
-
-/** Demo only: put the profile in any verification state to see what is blocked. */
-export function demoSetVerification(status: VerificationStatus) {
-  const notes: Partial<Record<VerificationStatus, string>> = {
-    NEEDS_ADDITIONAL_INFORMATION: "The authorisation letter is not signed by the legal representative. Upload a signed copy.",
-    REJECTED: "The registration number does not match the business name in the national registry.",
-  };
-  setVerification(status, `Demo: set to ${status}`, notes[status]);
 }
 
 // ── Supply lot counter (FR-B3-03 → 05) ─────────────────────────────────────

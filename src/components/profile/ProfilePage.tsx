@@ -10,7 +10,7 @@ import { PROFILE_FIELD_LABEL, saveProfile, squarePhoto, useProfile, type Profile
 import "./profile.css";
 
 type Props = {
-  area: ProfileArea;
+  area: Exclude<ProfileArea, "coordinator">;
   roleLabel: string;
   /** "Farm" or "Company". */
   orgLabel: string;

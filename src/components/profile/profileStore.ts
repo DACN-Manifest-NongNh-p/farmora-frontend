@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { getKeycloakIdentity, getKeycloakUsername, isKeycloakAuthenticated } from "@/lib/keycloak";
 import { buyer } from "@/components/screens/Buyer/data/mockBuyer";
 
-export type ProfileArea = "buyer" | "supplier";
+export type ProfileArea = "buyer" | "supplier" | "coordinator";
 
 /** Details the owner can show to the other side of the market or keep for Farmora and the coordinator. */
 export type ProfileField =

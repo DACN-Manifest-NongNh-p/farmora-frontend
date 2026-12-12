@@ -18,7 +18,12 @@ export function Pill({ tone = "neutral", children }: { tone?: Tone; children: Re
 }
 
 /** A labelled control. `group` for several inputs (radios, checkboxes): a fieldset, not a label. */
-export function Field({ label, error, hint, children, wide, group }: { label: string; error?: string; hint?: string; children: ReactNode; wide?: boolean; group?: boolean }) {
+export function Field({ label, error, hint, children, wide, group, required }: { label: string; error?: string; hint?: string; children: ReactNode; wide?: boolean; group?: boolean; required?: boolean }) {
+  const mark = required ? (
+    <b className="bf-req" aria-hidden="true">
+      *
+    </b>
+  ) : null;
   const className = wide ? "ph-field bf-field bf-field--wide" : "ph-field bf-field";
   const body = (
     <>
@@ -33,12 +38,18 @@ export function Field({ label, error, hint, children, wide, group }: { label: st
   );
   return group ? (
     <fieldset className={className}>
-      <legend>{label}</legend>
+      <legend>
+        {label}
+        {mark}
+      </legend>
       {body}
     </fieldset>
   ) : (
     <label className={className}>
-      <span>{label}</span>
+      <span>
+        {label}
+        {mark}
+      </span>
       {body}
     </label>
   );
@@ -87,12 +98,10 @@ export function VerificationBanner() {
     <div className={urgent ? "bf-banner bf-banner--warn" : "bf-banner"} role="status">
       <ShieldAlert size={18} aria-hidden="true" />
       <p>
-        <strong>Verification: {VERIFICATION_LABEL[profile.status]}.</strong> You can browse the market and keep demand drafts. Publishing demands, bidding,
-        buy orders and confirming results open once your business is verified.
-        {profile.reviewNote && <em> Farmora: “{profile.reviewNote}”</em>}
+        <strong>Verification: {VERIFICATION_LABEL[profile.status]}.</strong> Trading opens once your business is verified.
       </p>
       <Link to="/buyer/company" className="ph-btn">
-        {profile.status === "NOT_SUBMITTED" ? "Complete profile" : "Open profile"}
+        {profile.status === "NOT_SUBMITTED" ? "Complete profile" : profile.status === "NEEDS_ADDITIONAL_INFORMATION" ? "Fix now" : "Open profile"}
       </Link>
     </div>
   );

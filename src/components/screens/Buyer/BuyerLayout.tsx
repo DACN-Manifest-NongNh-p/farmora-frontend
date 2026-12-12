@@ -3,8 +3,8 @@ import { Outlet, useLocation } from "react-router-dom";
 import { BuyerTopBar } from "./sections/BuyerTopBar";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation } from "@/lib/messageStore";
-import { applyVerificationDecisions, SELF, startBuyerClock } from "./model/store";
-import { useVerificationRequests } from "@/lib/verificationStore";
+import { SELF, startBuyerClock, syncBuyerProfile } from "./model/store";
+import { buyerApi } from "@/lib/verification/api";
 import { startFulfilmentClock } from "@/lib/fulfilmentStore";
 import { VerificationBanner } from "./ui/parts";
 // The buyer area reuses the producer styles (same layout, cards and palette) and adds its own.
@@ -18,11 +18,17 @@ export default function BuyerLayout() {
   const location = useLocation();
   useMessageSimulation();
 
-  const requests = useVerificationRequests();
-  // The coordinator decides in the shared queue (possibly in another tab); apply what was decided.
+  // Verification lives on the backend: copy where it stands into the buyer store on every visit.
   useEffect(() => {
-    applyVerificationDecisions(requests);
-  }, [requests]);
+    let live = true;
+    buyerApi
+      .profile()
+      .then((profile) => live && syncBuyerProfile(profile))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [location.pathname]);
 
   useEffect(() => {
     startBuyerClock();
@@ -39,7 +45,7 @@ export default function BuyerLayout() {
   return (
     <div className="producer-home buyer-area" id="top">
       <BuyerTopBar />
-      <VerificationBanner />
+      {location.pathname !== "/buyer/company" && <VerificationBanner />}
       <Outlet />
       <PartyDrawer viewer={{ area: "buyer", self: SELF }} />
     </div>

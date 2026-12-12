@@ -1,67 +1,57 @@
-// The coordinator's area, as the BRDs describe the role: verify suppliers, production areas and buyers
-// (B0, B0-Buyer), monitor matching sessions (B3.3), keep the logistics partner directory (B5) and
-// handle the cases the two sides raise during contract, transport, acceptance and settlement
-// (B4, B6, B7, B8). The coordinator does not match trades or dispatch carriers.
+// The coordinator's area: verify suppliers, production areas and buyers (B0, B0-Buyer). Same shell as the
+// supplier and buyer areas: top bar, then the page.
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { ClipboardCheck, FileStack, GitCompareArrows, LayoutGrid, LifeBuoy, Truck } from "lucide-react";
-import { AreaSidebar } from "./sections/AreaSidebar";
+import { ClipboardCheck, House } from "lucide-react";
+import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
-import { useStoredTheme } from "./data/theme";
-import { isOpenRequest, useVerificationRequests } from "@/lib/verificationStore";
-import { startFulfilmentClock, useFulfilmentState } from "@/lib/fulfilmentStore";
+import { PATH_OF } from "@/lib/verification/api";
+import { SUBJECT_LABEL } from "@/lib/verification/labels";
+import { useOpenQueue } from "./verification/openQueue";
 import type { Notice } from "@/components/notifications/NotificationBell";
 import "@/styles/workspace.css";
 import "../Buyer/styles/Buyer.css";
 import "../Buyer/styles/BuyerFlow.css";
 import "../Buyer/styles/BuyOrders.css";
-import "@/components/lifecycle/TransactionLifecycle.css";
 import "./styles/Coordinator.css";
 
-export const COORDINATOR_NAME = "Le Thu Ha";
+export const COORDINATOR_NAME = "Coordinator";
 
 export default function CoordinatorLayout() {
-  const { theme, toggleTheme } = useStoredTheme("coordinator-theme");
   const location = useLocation();
-  const requests = useVerificationRequests();
-  const { cases } = useFulfilmentState();
-  const openRequests = requests.filter(isOpenRequest);
-  const openCases = cases.filter((item) => item.status === "OPEN");
+  const open = useOpenQueue();
+  const waiting = open.filter((item) => item.status === "PENDING_VERIFICATION").length;
 
-  useEffect(() => startFulfilmentClock(), []);
   useEffect(() => {
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
     else window.scrollTo({ top: 0 });
   }, [location.pathname, location.hash]);
 
-  const notifications: Notice[] = [
-    ...openRequests.map((item) => ({ id: `vr-${item.id}`, tone: "info" as const, title: `Verify: ${item.party}`, detail: item.title, link: { label: "Open", to: `/coordinator/verification?open=${item.id}` } })),
-    ...openCases.map((item) => ({ id: `cs-${item.id}`, tone: "warning" as const, title: `${item.title} · ${item.txCode}`, detail: item.detail, link: { label: "Open case", to: `/coordinator/cases?open=${item.id}` } })),
-  ];
+  const notices: Notice[] = open
+    .filter((item) => item.status === "PENDING_VERIFICATION")
+    .map((item) => ({
+      id: `vr-${item.subjectType}-${item.subjectId}`,
+      tone: "info" as const,
+      title: `Verify: ${item.title}`,
+      detail: SUBJECT_LABEL[item.subjectType],
+      link: { label: "Open", to: `/coordinator/verification/${PATH_OF[item.subjectType]}/${encodeURIComponent(item.subjectId)}` },
+    }));
 
   return (
-    <div className="producer-home coordinator-area buyer-area" id="top" data-theme={theme}>
-      <AreaSidebar
-        home="/coordinator"
-        roleLabel="Coordinator"
-        fallbackName={COORDINATOR_NAME}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        notifications={notifications}
+    <div className="producer-home buyer-area" id="top">
+      <WorkspaceTopBar
+        area="coordinator"
         audience="COORDINATOR"
+        roleLabel="Coordinator"
+        notices={notices}
         pages={[
-          { label: "Overview", to: "/coordinator", end: true, icon: LayoutGrid },
-          { label: "Verification", to: "/coordinator/verification", icon: ClipboardCheck, count: openRequests.length },
-          { label: "Matching sessions", to: "/coordinator/sessions", icon: GitCompareArrows },
-          { label: "Transactions", to: "/coordinator/transactions", icon: FileStack },
-          { label: "Cases", to: "/coordinator/cases", icon: LifeBuoy, count: openCases.length },
-          { label: "Logistics directory", to: "/coordinator/logistics", icon: Truck },
+          { label: "Overview", to: "/coordinator", end: true, icon: House },
+          { label: "Verification", to: "/coordinator/verification", icon: ClipboardCheck, count: waiting },
         ]}
+        menu={[{ label: "Verification queue", to: "/coordinator/verification", icon: ClipboardCheck }]}
       />
-      <div className="co-content">
-        <Outlet />
-      </div>
+      <Outlet />
       <PartyDrawer viewer={{ area: "coordinator" }} />
     </div>
   );

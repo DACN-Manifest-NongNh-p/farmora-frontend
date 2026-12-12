@@ -2,8 +2,7 @@
 // reaches the other side (after it reloads, or straight away in another tab).
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, ClipboardCheck, FileStack, LifeBuoy, Plus, Truck } from "lucide-react";
-import { decideVerification, isOpenRequest, REQUEST_STATUS_LABEL, SUBJECT_LABEL, useVerificationRequests, type VerificationRequest } from "@/lib/verificationStore";
+import { Plus } from "lucide-react";
 import { savePartner, setPartnerActive, useLogisticsPartners, VEHICLE_TYPES, type LogisticsPartner, type PartnerDraft } from "@/lib/logisticsDirectory";
 import {
   ACCEPTANCE_LABEL,
@@ -19,7 +18,7 @@ import {
   type SupportCase,
 } from "@/lib/fulfilmentStore";
 import { RULES } from "@/lib/site";
-import { Facts, Field, PageHead, Pill, Tabs, type Tone } from "../Buyer/ui/parts";
+import { Facts, Field, PageHead, Pill, Tabs } from "../Buyer/ui/parts";
 import { kg, perKg, vnd } from "../Buyer/ui/format";
 import { MATCH_LABEL, MECHANISM_LABEL, SESSION_LABEL, SESSION_TYPE_LABEL, ZONES, zoneLabel } from "../Buyer/model/catalog";
 import { formatDateTime, formatTime, slotsOn, todayIso } from "../Buyer/model/time";
@@ -28,201 +27,13 @@ import { useBuyerData } from "../Buyer/model/store";
 import { useSupplierData } from "../Supplier/model/store";
 import { COORDINATOR_NAME } from "./CoordinatorLayout";
 
-const REQUEST_TONE: Record<VerificationRequest["status"], Tone> = { PENDING_VERIFICATION: "warn", UNDER_REVIEW: "info", NEEDS_ADDITIONAL_INFORMATION: "muted", VERIFIED: "good", REJECTED: "bad" };
-
 // ── Overview ───────────────────────────────────────────────────────────────
 
-export function CoordinatorHome() {
-  const requests = useVerificationRequests();
-  const { records, cases } = useFulfilmentState();
-  const buyer = useBuyerData();
-  const all = Object.values(records);
-  const open = requests.filter(isOpenRequest);
-  const openCases = cases.filter((item) => item.status === "OPEN");
-  const overdue = all.flatMap((record) => record.obligations.filter((item) => isOverdue(item)).map((item) => ({ record, item })));
-  const lastSession = [...buyer.sessions].sort((a, b) => b.scheduled - a.scheduled)[0];
-  const tiles: { icon: typeof Truck; label: string; value: number; to: string }[] = [
-    { icon: ClipboardCheck, label: "Verifications waiting", value: open.length, to: "/coordinator/verification" },
-    { icon: LifeBuoy, label: "Open cases", value: openCases.length, to: "/coordinator/cases" },
-    { icon: FileStack, label: "Transactions in progress", value: all.filter((record) => stageOf(record) !== "COMPLETED").length, to: "/coordinator/transactions" },
-    { icon: Truck, label: "Overdue payments", value: overdue.length, to: "/coordinator/transactions" },
-  ];
-  return (
-    <main className="ph-main bf-page">
-      <PageHead eyebrow={COORDINATOR_NAME} title="Overview" summary="Verify parties, watch the sessions, help when a transaction gets stuck." />
-      <section className="co-tiles">
-        {tiles.map((tile) => (
-          <Link key={tile.label} to={tile.to} className="ph-card co-tile">
-            <tile.icon size={18} aria-hidden="true" />
-            <strong>{tile.value}</strong>
-            <span>{tile.label}</span>
-          </Link>
-        ))}
-      </section>
-      <div className="bf-columns">
-        <div className="bf-col-main">
-          <section className="ph-card bf-section">
-            <h2>Waiting for you</h2>
-            {open.length + openCases.length === 0 ? (
-              <p className="ph-empty">
-                <CheckCircle2 size={16} /> Nothing waits.
-              </p>
-            ) : (
-              <ul className="lc-items">
-                {open.map((item) => (
-                  <li key={item.id}>
-                    <Pill tone={REQUEST_TONE[item.status]}>{SUBJECT_LABEL[item.subject]}</Pill> <Link to={`/coordinator/verification?open=${item.id}`}>{item.party}</Link> · {item.title} <small>· sent {formatDateTime(item.submittedAt)}</small>
-                  </li>
-                ))}
-                {openCases.map((item) => (
-                  <li key={item.id}>
-                    <Pill tone="warn">{CASE_KIND_LABEL[item.kind]}</Pill> <Link to={`/coordinator/cases?open=${item.id}`}>{item.title}</Link> · {item.txCode} <small>· {formatDateTime(item.at)}</small>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-        <aside className="bf-col-side">
-          <section className="ph-card bf-sticky">
-            <h2>Last matching session</h2>
-            {lastSession ? (
-              <Facts
-                items={[
-                  ["Session", `${lastSession.code} · ${SESSION_TYPE_LABEL[lastSession.type]}`],
-                  ["Status", SESSION_LABEL[lastSession.status]],
-                  ["Matched", lastSession.matchedQuantity !== undefined ? kg(lastSession.matchedQuantity) : undefined],
-                ]}
-              />
-            ) : (
-              <p className="ph-muted">No session has run yet.</p>
-            )}
-            <Link to="/coordinator/sessions" className="ph-btn">
-              Open monitor
-            </Link>
-          </section>
-        </aside>
-      </div>
-    </main>
-  );
-}
+// ── B0 / B0-Buyer verification: see verification/ ─────────────────────────
 
-// ── B0 / B0-Buyer verification queue ───────────────────────────────────────
-
-export function VerificationQueuePage() {
-  const requests = useVerificationRequests();
-  const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") ?? "open") as "open" | "decided";
-  const selected = params.get("open");
-  const rows = requests.filter((item) => (tab === "open" ? isOpenRequest(item) : !isOpenRequest(item)));
-  const current = requests.find((item) => item.id === selected) ?? rows[0];
-  return (
-    <main className="ph-main bf-page">
-      <PageHead
-        eyebrow="Verification"
-        title="Suppliers, production areas and buyers"
-        summary={`${requests.filter(isOpenRequest).length} waiting`}
-        help="Check each request against its documents. A supplier's identity and each production area are decided separately; an area with a PUC can only be verified after the PUC is confirmed in the registry. A buyer is checked in two steps: the business, then the representative. Asking for more information or rejecting needs a note the party sees."
-      />
-      <div className="bf-columns">
-        <div className="bf-col-main">
-          <section className="ph-card bo-panel">
-            <Tabs
-              panel
-              label="Queue"
-              value={tab}
-              onChange={(id) => setParams({ tab: id }, { replace: true })}
-              tabs={[
-                { id: "open", label: "Waiting", count: requests.filter(isOpenRequest).length, alert: true },
-                { id: "decided", label: "Decided" },
-              ]}
-            />
-            {rows.length === 0 ? (
-              <p className="ph-empty">Nothing here.</p>
-            ) : (
-              <table className="at-table">
-                <tbody>
-                  {rows.map((item) => (
-                    <tr key={item.id} className={current?.id === item.id ? "is-selected" : undefined}>
-                      <td>
-                        <button type="button" className="ph-link-btn at-product" onClick={() => setParams({ tab, open: item.id }, { replace: true })}>
-                          <strong>{item.party}</strong>
-                          <span>
-                            {SUBJECT_LABEL[item.subject]} · {item.title}
-                          </span>
-                        </button>
-                      </td>
-                      <td className="at-plain">{formatDateTime(item.submittedAt)}</td>
-                      <td>
-                        <Pill tone={REQUEST_TONE[item.status]}>{REQUEST_STATUS_LABEL[item.status]}</Pill>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </div>
-        <aside className="bf-col-side">{current && <RequestPanel key={current.id + current.status} request={current} />}</aside>
-      </div>
-    </main>
-  );
-}
-
-function RequestPanel({ request }: { request: VerificationRequest }) {
-  const [note, setNote] = useState("");
-  const [puc, setPuc] = useState(!!request.pucChecked);
-  const [field, setField] = useState(!!request.fieldCheck);
-  const [problem, setProblem] = useState<string | null>(null);
-  const decide = (decision: Parameters<typeof decideVerification>[1]) => setProblem(decideVerification(request.id, decision, note, request.subject === "PRODUCTION_AREA" ? { pucChecked: puc, fieldCheck: field } : undefined));
-  const open = isOpenRequest(request);
-  return (
-    <section className="ph-card bf-sticky">
-      <h2>{request.party}</h2>
-      <p className="ph-muted">
-        {SUBJECT_LABEL[request.subject]} · {request.id}
-      </p>
-      <Facts items={[...request.facts, ["Documents", request.documents.join(", ")], ["PUC", request.puc], ["Sent", formatDateTime(request.submittedAt)], ["Decided", request.decidedAt ? formatDateTime(request.decidedAt) : undefined], ["Note", request.note]]} />
-      {open && (
-        <div className="lc-form">
-          {request.subject === "PRODUCTION_AREA" && (
-            <div className="bf-checks">
-              {request.puc && (
-                <label>
-                  <input type="checkbox" checked={puc} onChange={(e) => setPuc(e.target.checked)} /> PUC {request.puc} confirmed in the registry
-                </label>
-              )}
-              <label>
-                <input type="checkbox" checked={field} onChange={(e) => setField(e.target.checked)} /> Field visit done / requested
-              </label>
-            </div>
-          )}
-          <Field label="Note to the party (needed to ask for more or reject)">
-            <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          {problem && <p className="bf-form-error">{problem}</p>}
-          <div className="bf-actions">
-            <button type="button" className="ph-btn" onClick={() => decide("NEEDS_ADDITIONAL_INFORMATION")}>
-              Ask for more
-            </button>
-            <button type="button" className="ph-btn ph-btn--warn" onClick={() => decide("REJECTED")}>
-              Reject
-            </button>
-            {request.subject === "BUYER" && request.status === "PENDING_VERIFICATION" ? (
-              <button type="button" className="ph-btn ph-btn--primary" onClick={() => decide("BUSINESS_VERIFIED")}>
-                Business checked
-              </button>
-            ) : (
-              <button type="button" className="ph-btn ph-btn--primary" onClick={() => decide("VERIFIED")}>
-                {request.subject === "BUYER" ? "Representative checked: verify" : "Verify"}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
+export { VerificationQueuePage } from "./verification/QueuePage";
+export { CoordinatorHome } from "./verification/HomePage";
+export { VerificationReviewPage } from "./verification/ReviewPage";
 
 // ── B3.3 matching session monitor ──────────────────────────────────────────
 
